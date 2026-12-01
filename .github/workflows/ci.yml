@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Werkzeuge installieren
         run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libusb-1.0-0-dev libprotobuf-dev protobuf-compiler nlohmann-json3-dev
+      - name: Protobuf CMake-Paket prüfen
+        run: dpkg -L libprotobuf-dev | grep -E 'protobuf(-config|Config)\.cmake$'
       - name: Konfigurieren
         run: cmake -S native -B build -G Ninja
       - name: Bauen
