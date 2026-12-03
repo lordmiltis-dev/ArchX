@@ -24,9 +24,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gui_link_wire as w  # noqa: E402
 
 FIXTURES = [
-    (1, "Par 1", 0, 1, [("Rot", 1.0), ("Gruen", 0.5), ("Blau", 0.0)]),
-    (2, "Par 2", 0, 4, [("Rot", 0.0), ("Gruen", 0.0), ("Blau", 0.25)]),
+    (1, "Par 1", 0, 1, [("Red", 1.0), ("Green", 0.5), ("Blue", 0.0)]),
+    (2, "Par 2", 0, 4, [("Red", 0.0), ("Green", 0.0), ("Blue", 0.25)]),
     (3, "Dimmer", 0, 7, [("Dimmer", 0.0)]),
+    (4, "Wash", 0, 8, [("Dimmer", 0.0), ("Red", 0.0), ("Green", 0.0), ("Blue", 0.0), ("White", 0.0)]),
+    (5, "Spot", 0, 13, [("Dimmer", 0.0), ("Pan", 0.5), ("Tilt", 0.5)]),
 ]
 
 

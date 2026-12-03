@@ -52,7 +52,7 @@ See [`docs/architecture.md`](docs/architecture.md) and the [architecture decisio
 | [`native/`](native/) | C++20 schema, DMX, Art-Net, fixture, tool, and test code |
 | [`schema/`](schema/) | Protocol Buffer definitions and test data |
 | [`extensions/`](extensions/) | Reserved extension directories; most are placeholders currently |
-| [`gui/`](gui/) | Reserved GUI directory; implementation has not started |
+| [`gui/`](gui/) | Compose Desktop GUI (faders, programmer, command line, modular panels), see [`gui/README.md`](gui/README.md) |
 | [`docs/`](docs/) | Architecture documentation, ADRs, and project images |
 
 ## Building and testing
