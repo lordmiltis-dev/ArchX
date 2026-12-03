@@ -26,7 +26,7 @@ import archx.gui.ui.modules.Modules
 fun main(args: Array<String>) = application {
     val gallery = "--gallery" in args
     val demo = "--demo" in args
-    val port = args.firstNotNullOfOrNull { it.toIntOrNull() } ?: 46100   // TODO: Standardport festlegen (ADR 0008)
+    val port = args.firstNotNullOfOrNull { it.toIntOrNull() } ?: 46100
     var version by remember { mutableIntStateOf(0) }
 
     val (model, client, patch) = remember {

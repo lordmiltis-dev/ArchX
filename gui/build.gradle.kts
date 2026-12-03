@@ -1,9 +1,3 @@
-// GUI-Submaster (Phase 2.5). Eigenes Gradle-Projekt, hängt NICHT von master/ ab.
-//
-// UNGETESTET (in der Entwicklungsumgebung gab es kein Gradle). TODO:
-//  - Kotlin-/Protobuf-/JUnit-Versionen auf die aus master/build.gradle.kts angleichen.
-//  - Gradle-Wrapper aus master/ kopieren: gradlew, gradlew.bat, gradle/wrapper/*
-//  - Compose-Plugin-Version passend zur Kotlin-Version wählen (siehe Compose-Multiplatform-Doku).
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
