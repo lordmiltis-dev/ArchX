@@ -6,7 +6,7 @@
 
 ArchX is being developed as a cross-platform foundation for lighting-control software. The long-term goal is to connect modern and legacy lighting consoles through extensible hardware, protocol, fixture, import/export, and UI components.
 
-The repository currently contains working building blocks for the shared show-file schema, Kotlin/Protobuf integration, a Rust `.archx` container tool, native C++ DMX/Art-Net code, and an OFL fixture importer. The complete Master/Submaster runtime and GUI described by the architecture are not implemented yet.
+The repository currently contains working building blocks for the shared show-file schema, Kotlin/Protobuf integration, a Rust `.archx` container tool, native C++ DMX/Art-Net code, and an OFL fixture importer. Phase 2 also adds an initial Master/DMX-submaster scaffold with interfaces, configuration parsing, tests, and an IPC design for process links and output.
 
 ## Current status
 
@@ -27,14 +27,25 @@ The repository currently contains working building blocks for the shared show-fi
   - OFL fixture importing;
   - Art-Net and DMX command-line tools.
 - Native tests for the schema, fader data, OFL importer, Art-Net packets, and DMX output.
+- A modular Compose Desktop GUI with workspaces, patch, master, and fader modules.
+- A Phase 2 Master scaffold in [`master/src/main/kotlin/`](master/src/main/kotlin/) with:
+  - `MasterConfig` and command-line parsing;
+  - Master application and executable entry-point scaffolding;
+  - Master/DMX-submaster interface definitions and tests;
+- A Phase 2 DMX-submaster scaffold in [`native/dmx/`](native/dmx/) with:
+  - DMX output sink and submaster interfaces;
+  - configuration parsing;
+  - TCP/link and UDP/Art-Net tests;
+  - executable entry-point scaffolding.
+- An architecture decision record for process links and output in [`docs/adr/0008-verbindungen-und-ausgabe.md`](docs/adr/0008-verbindungen-und-ausgabe.md).
 - Continuous integration for Kotlin, C++, and Rust through [GitHub Actions](.github/workflows/ci.yml).
 
 ### Not implemented yet
 
-The following are architectural goals rather than currently available features:
+The following are architectural goals or remain under implementation:
 
-- The central Master show-state runtime and its Submaster communication layer.
-- A GUI or Compose Multiplatform interface.
+- The complete central Master runtime and Submaster communication layer.
+- The production GUI/Master integration and all GUI controls.
 - USB console discovery, console drivers, and bidirectional console feedback.
 - A complete DMX/Art-Net output pipeline connected to the Master.
 - RDM support, pixel mapping, and DyLOS-compatible value generation.
@@ -47,7 +58,7 @@ See [`docs/architecture.md`](docs/architecture.md) and the [architecture decisio
 
 | Path | Contents |
 | --- | --- |
-| [`master/`](master/) | Kotlin/JVM example and shared-schema integration |
+| [`master/`](master/) | Kotlin/JVM Master interfaces, shared-schema integration, configuration, and tests |
 | [`interpreter/`](interpreter/) | Rust `.archx` pack, unpack, and inspection tool |
 | [`native/`](native/) | C++20 schema, DMX, Art-Net, fixture, tool, and test code |
 | [`schema/`](schema/) | Protocol Buffer definitions and test data |
@@ -114,17 +125,21 @@ Master → DMX / Art-Net output
 Master ↔ save-file interpreter → .archx show file
 ```
 
+Phase 2 establishes the first Master-to-DMX-submaster link: the GUI sends values to the Master, the Master publishes DMX universes, and the DMX submaster forwards them to an Art-Net target. The complete runtime and executable implementations are still being developed.
+
 This diagram represents the target design, not a claim that the full runtime currently exists.
 
 ## Documentation
 
 - [Architecture overview](docs/architecture.md)
-- [Programming languages ADR](docs/adr/001-sprachen.md)
-- [License ADR](docs/adr/002-lizenz.md)
-- [IPC and schema ADR](docs/adr/003-ipc-format.md)
-- [`.archx` file-format ADR](docs/adr/005-archx-dateiformat.md)
+- [Programming languages ADR](docs/adr/0001-sprachen.md)
+- [License ADR](docs/adr/0002-lizenz.md)
+- [IPC and schema ADR](docs/adr/0003-ipc-format.md)
+- [Third-party content ADR](docs/adr/0004-fremde-inhalte.md)
+- [`.archx` file-format ADR](docs/adr/0005-archx-dateiformat.md)
 - [Storage locations ADR](docs/adr/0006-speicherorte.md)
 - [Autosave ADR](docs/adr/0007-autosave.md)
+- [Process links and output ADR](docs/adr/0008-verbindungen-und-ausgabe.md)
 - [Contributing guide](CONTRIBUTING.md)
 
 ## Contributing
