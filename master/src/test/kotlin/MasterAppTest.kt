@@ -55,9 +55,18 @@ private fun Socket.writeRaw(bytes: ByteArray) {
 }
 
 private fun Socket.waitForClose(timeoutMs: Int = 3000): Boolean {
-    soTimeout = timeoutMs
+    // Noch anstehende Nutzdaten (z. B. DMX-Frames) werden verworfen; geschlossen ist erst EOF.
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+    val input = getInputStream()
     return try {
-        getInputStream().read() == -1
+        var eof = false
+        while (!eof) {
+            val remainingMs = (deadline - System.nanoTime()) / 1_000_000
+            if (remainingMs <= 0) return false
+            soTimeout = remainingMs.toInt()
+            eof = input.read() == -1
+        }
+        true
     } catch (_: SocketTimeoutException) {
         false
     } catch (_: IOException) {
