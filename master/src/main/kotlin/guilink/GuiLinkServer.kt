@@ -82,7 +82,7 @@ class GuiLinkServer(
             serverSocket = socket
             started = true
 
-            Thread(::acceptLoop, "gui_link_server_accept").apply {
+            acceptThread = Thread(::acceptLoop, "gui_link_server_accept").apply {
                 isDaemon = true
                 start()
             }
@@ -137,9 +137,12 @@ class GuiLinkServer(
         runCatching { ss?.close() }
         runCatching { clientSocket?.close() }
 
+        acceptT?.interrupt()
+        clientT?.interrupt()
+
         // Mit kurzem Zeitlimit (< 1 s laut KDoc!) auf das Ende der Threads warten
-        runCatching { acceptT?.join(400) }
-        runCatching { clientT?.join(400) }
+        runCatching { acceptT?.join(200) }
+        runCatching { clientT?.join(200) }
     }
 
     private fun acceptLoop() {

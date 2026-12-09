@@ -4,7 +4,7 @@ import dev.archx.schema.Attribute
 import dev.archx.schema.Precedence
 import dev.archx.schema.Showfile
 
-class ExampleShow: ShowBuilder() {
+public class ExampleShow: ShowBuilder() {
     // ---------------------------------------------------------------
 // Example fixture type with two patched instances.
 // ---------------------------------------------------------------

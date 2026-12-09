@@ -101,41 +101,54 @@ class DmxLinkClient(
             lock.notifyAll()
         }
         runCatching { socket?.close() }
-        worker?.join(2000)
+        worker?.interrupt()
+        runCatching { worker?.join(2000) }
+        runCatching { socket?.close() }
     }
         private fun run() {
-            while (!isClosed()) {
-                val s = Socket()
-                socket = s
-                try {
-                    s.connect(InetSocketAddress(host, port), 5000)
-                    if (isClosed()) break
-                    connected = true
-
-                    val peerGone = java.util.concurrent.atomic.AtomicBoolean(false)
-                    watchForPeerClose(s, peerGone)
-
-                    sendAllLatest(s)
-
-                    while (true) {
-                        val stop = synchronized(lock) {
-                            while (!closed && !peerGone.get() && dirty.isEmpty()) {
-                                lock.wait()
-                            }
-                            closed || peerGone.get()
+            try {
+                while (!isClosed()) {
+                    val s = Socket()
+                    synchronized(lock){
+                        if (closed){
+                            runCatching { s.close() }
+                            return
                         }
-                        if (stop) break
-                        sendDirtyFrames(s)
+                        socket = s
                     }
-                } catch (_: IOException) {
-                    // Connection or write failed, or close() closed the socket.
-                } finally {
-                    connected = false
-                    runCatching { s.close() }
+                    try {
+                        s.connect(InetSocketAddress(host, port), 5000)
+                        if (isClosed()) break
+                        connected = true
+
+                        val peerGone = java.util.concurrent.atomic.AtomicBoolean(false)
+                        watchForPeerClose(s, peerGone)
+
+                        sendAllLatest(s)
+
+                        while (true) {
+                            val stop = synchronized(lock) {
+                                while (!closed && !peerGone.get() && dirty.isEmpty()) {
+                                    lock.wait()
+                                }
+                                closed || peerGone.get()
+                            }
+                            if (stop) break
+                            sendDirtyFrames(s)
+                        }
+                    } catch (_: IOException) {
+                        // Connection or write failed, or close() closed the socket.
+                    }catch (_: InterruptedException){}
+                    finally {
+                        connected = false
+                        runCatching { s.close() }
+                        synchronized(lock){
+                            if (socket === s) socket = null
+                        }
+                    }
+                    waitReconnectDelay()
                 }
-                waitReconnectDelay()
-            }
-            socket = null
+            } catch (_: InterruptedException){}
         }
 
         private fun isClosed(): Boolean = synchronized(lock) { closed }

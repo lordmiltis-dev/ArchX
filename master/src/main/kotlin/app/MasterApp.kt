@@ -1,6 +1,12 @@
 package archx.master.app
 
+import archx.master.dmxlink.DmxLinkClient
+import archx.master.dmxlink.OutputLink
+import archx.master.guilink.GuiBridge
+import archx.master.guilink.GuiLinkServer
+import dev.archx.master.ValueEngine
 import dev.archx.schema.Showfile
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Der komplette Master (Phase 2) als Klasse, testbar ohne eigenen Prozess:
@@ -27,9 +33,19 @@ class MasterApp(
 ) : AutoCloseable {
 
     // Vorschlag für den Zustand: engine, bridge, dmxClient, guiServer als nullable/lateinit; started, closed.
+    private var engine: ValueEngine? = null
+    private var dmxClient: DmxLinkClient? = null
+    private var bridge: GuiBridge? = null
+    private var guiServer: GuiLinkServer? = null
+    private val lock = Any()
 
+    private var started = false
+    private var closed = false
     /** Der tatsächlich gebundene GUI-Port (nach [start]; bei guiPort = 0 der vom System gewählte). */
-    val guiPort: Int get() = TODO("MasterApp.guiPort")
+    val guiPort: Int get() = synchronized(lock){
+        check(started && !closed){"Master not running"}
+        guiServer!!.localPort
+    }
 
     /** @throws IllegalStateException bei zweitem Start/nach close, java.io.IOException wenn der GUI-Port nicht bindbar ist. */
     fun start() {
@@ -57,7 +73,55 @@ class MasterApp(
         //
         // TEST
         //   MasterAppTest: guiPortBusy..., startTwiceFails, startOpensTheGuiPortAndTheGuiGetsTheShowView.
-        TODO("MasterApp.start")
+
+        synchronized(lock){
+            check(!started && !closed){"Master allready started"}
+            started = true
+        }
+
+        var localDmx: DmxLinkClient? = null
+        var localGui: GuiLinkServer? = null
+
+        try {
+
+            val localEngine = ValueEngine(show).apply { load() }
+
+            localDmx = DmxLinkClient(port = config.dmxPort, host = config.dmxHost)
+            val localBridge = GuiBridge(localEngine, OutputLink { universe, data -> localDmx.sendFrame(universe, data) })
+
+            localGui = GuiLinkServer(localBridge, config.guiPort).apply { start() }
+
+            localBridge.publishAll()
+            localDmx.start()
+
+            val cleanUp = synchronized(lock){
+                if (closed){
+                    true
+                }
+                else{
+                    engine = localEngine
+                    bridge = localBridge
+                    dmxClient = localDmx
+                    guiServer = localGui
+                    false
+                }
+            }
+
+            if (cleanUp){
+                runCatching { localGui?.close() }
+                runCatching { localDmx?.close() }
+            }
+
+        }catch (t: Throwable){
+            runCatching { localGui?.close() }
+            runCatching { localDmx?.close() }
+
+            synchronized(lock){
+                started = false
+            }
+
+            throw t
+        }
     }
 
     override fun close() {
@@ -75,5 +139,26 @@ class MasterApp(
         //
         // TEST
         //   MasterAppTest.closeIsQuickAndClosesBothConnections
+        val guiToClose: GuiLinkServer?
+        val dmxToClose: DmxLinkClient?
+
+        synchronized(lock){
+            if (closed) return
+
+            closed = true
+
+            guiToClose = guiServer
+            dmxToClose = dmxClient
+            println("dmxToClose = $dmxToClose")
+
+            guiServer = null
+            dmxClient = null
+            bridge = null
+            engine = null
+        }
+
+        runCatching { guiToClose?.close() }
+        runCatching { dmxToClose?.close() }
+        
     }
 }

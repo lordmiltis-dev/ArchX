@@ -12,7 +12,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
-import patchbuilding.ExampleShow
+import ExampleShow
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -69,7 +69,7 @@ private fun Socket.waitForClose(timeoutMs: Int = 3000): Boolean {
  * Ende-zu-Ende-Test des Masters (alles auf 127.0.0.1, ohne GUI-Programm und ohne DMX-Submaster):
  * ein Test-Server spielt den DMX-Submaster, ein Test-Socket spielt die GUI.
  * Show: ExampleShow (Par 1 = Patch 1 bei Universum 1/Adresse 1, Par 2 = Patch 2 bei 1/7; Kanäle
- * Dimmer, Rot, Grün, Blau, Macro, Strobe).
+ * Dimmer, Red, Grün, Blue, Macro, Strobe).
  */
 class MasterAppTest {
     private val toClose = mutableListOf<AutoCloseable>()
@@ -110,7 +110,7 @@ class MasterAppTest {
         assertEquals(listOf(1, 1), fixtures.map { it.universe })       // Show-Nummern, einsbasiert
         assertEquals(listOf(1, 7), fixtures.map { it.address })
         assertEquals(
-            listOf("Dimmer", "Rot", "Gruen", "Blau", "Effect", "Strobe"),
+            listOf("Dimmer", "Red", "Green", "Blue", "Effect", "Strobe"),
             fixtures[0].attributesList.map { it.name },
         )
         assertTrue(fixtures[0].attributesList.all { it.value == 0f })    // Standardwerte
@@ -133,7 +133,7 @@ class MasterAppTest {
         assertFailsWith<SocketTimeoutException>("der DMX-Client darf nach einem fehlgeschlagenen Start nicht verbinden") {
             dmxServer.accept()
         }
-        app.close()                                                     // trotzdem harmlos
+        app.close()                                                     // tRedzdem harmlos
     }
 
     // ------------------------------------------------------------ DMX-Ausgabe
@@ -155,7 +155,7 @@ class MasterAppTest {
         val dmx = acceptDmx()
         dmx.drainDmx(300)                                                // Anfangsrahmen weglesen
         val (gui, _) = connectGui(app)
-        gui.writeRaw(FrameCodec.encode(cmd(1, "Rot", 1f).toByteArray()))
+        gui.writeRaw(FrameCodec.encode(cmd(1, "Red", 1f).toByteArray()))
         val frame = dmx.drainDmx().last { it.first == 0 }.second
         assertEquals(255, frame[1].toInt() and 0xFF)                     // Par 1: Adresse 1 + Offset 2 -> Index 1
         assertEquals(0, frame[0].toInt() and 0xFF)                       // Dimmer unberührt
@@ -168,11 +168,11 @@ class MasterAppTest {
         val dmx = acceptDmx()
         dmx.drainDmx(300)
         val (gui, _) = connectGui(app)
-        gui.writeRaw(FrameCodec.encode(cmd(1, "Rot", 1f).toByteArray()))
-        gui.writeRaw(FrameCodec.encode(cmd(2, "Blau", 1f).toByteArray()))
+        gui.writeRaw(FrameCodec.encode(cmd(1, "Red", 1f).toByteArray()))
+        gui.writeRaw(FrameCodec.encode(cmd(2, "Blue", 1f).toByteArray()))
         val frame = dmx.drainDmx().last { it.first == 0 }.second
-        assertEquals(255, frame[1].toInt() and 0xFF)                     // Par 1 Rot
-        assertEquals(255, frame[6 + 3].toInt() and 0xFF)                 // Par 2 Blau: Adresse 7 + Offset 4 -> Index 9
+        assertEquals(255, frame[1].toInt() and 0xFF)                     // Par 1 Red
+        assertEquals(255, frame[6 + 3].toInt() and 0xFF)                 // Par 2 Blue: Adresse 7 + Offset 4 -> Index 9
     }
 
     @Test
@@ -181,9 +181,9 @@ class MasterAppTest {
         val dmx = acceptDmx()
         dmx.drainDmx(300)
         val (gui, _) = connectGui(app)
-        gui.writeRaw(FrameCodec.encode(cmd(99, "Rot", 1f).toByteArray()))    // Patch gibt es nicht
+        gui.writeRaw(FrameCodec.encode(cmd(99, "Red", 1f).toByteArray()))    // Patch gibt es nicht
         gui.writeRaw(FrameCodec.encode(cmd(1, "Pan", 1f).toByteArray()))     // Attribut gibt es dort nicht
-        gui.writeRaw(FrameCodec.encode(cmd(1, "Gruen", 1f).toByteArray()))
+        gui.writeRaw(FrameCodec.encode(cmd(1, "Green", 1f).toByteArray()))
         val frame = dmx.drainDmx().last { it.first == 0 }.second
         assertEquals(255, frame[2].toInt() and 0xFF)
         assertTrue(!gui.waitForClose(200), "die GUI-Verbindung wurde wegen ungültiger Befehle geschlossen")
@@ -197,13 +197,13 @@ class MasterAppTest {
         val dmx = acceptDmx()
         dmx.drainDmx(300)
         val (first, _) = connectGui(app)
-        first.writeRaw(FrameCodec.encode(cmd(1, "Rot", 0.5f).toByteArray()))
+        first.writeRaw(FrameCodec.encode(cmd(1, "Red", 0.5f).toByteArray()))
         // Auf der DMX-Seite abwarten, bis der Befehl wirklich angewendet ist (0.5 * 255 = 127.5 -> 128):
         val frame = dmx.drainDmx().last { it.first == 0 }.second
         assertEquals(128, frame[1].toInt() and 0xFF)
         first.close()
         val (_, view) = connectGui(app)                                  // "neu verbinden": der Stand bleibt im Master
-        assertEquals(0.5f, view.showView.fixturesList[0].attributesList.first { it.name == "Rot" }.value)
+        assertEquals(0.5f, view.showView.fixturesList[0].attributesList.first { it.name == "Red" }.value)
     }
 
     // ------------------------------------------------------------ Beenden

@@ -1,6 +1,11 @@
 plugins {
     kotlin("jvm") version "2.3.0"
     id("com.google.protobuf") version "0.9.4"
+    application
+}
+
+application {
+    mainClass.set("archx.master.app.MasterMainKt")
 }
 
 group = "dev.archx"

@@ -70,7 +70,52 @@ data class MasterConfig(
          *   MasterConfigTest.
          */
         fun parse(args: Array<String>): Args {
-            TODO("MasterConfig.parse")
+            var config = MasterConfig()
+            var i = 0
+
+            while (i < args.size){
+                when(val option = args[i]){
+                    "--help", "-h" -> return Args.Help
+
+                    "--gui-port" -> {
+                        if (i + 1 >= args.size){
+                            return Args.Invalid("Value Missing for --gui-port")
+                        }
+                        val value = args[i + 1].toIntOrNull()
+                        if (value == null || value !in  0..65535){
+                            return Args.Invalid("--gui-port: invalid prt '${args[i + 1]}. expected 0..65535")
+                        }
+                        config = config.copy(guiPort = value)
+                        i += 2
+                    }
+
+                    "--dmx-port" -> {
+                        if (i + 1 >= args.size){
+                            return Args.Invalid("Value Missing for --dmx-port")
+                        }
+                        val value = args[i + 1].toIntOrNull()
+                        if (value == null || value !in  1..65535){
+                            return Args.Invalid("--dmx-port: invalid prt '${args[i + 1]}. expected 1..65535")
+                        }
+                        config = config.copy(dmxPort = value)
+                        i += 2
+                    }
+
+                    "--dmx-host" -> {
+                        if (i + 1 >= args.size){
+                            return Args.Invalid("Value Missing for --dmx-host")
+                        }
+                        val host = args[i + 1]
+                        if (host.isBlank()){
+                            return Args.Invalid("--dmx-host: blank")
+                        }
+                        config = config.copy(dmxHost = host)
+                        i += 2
+                    }
+                    else -> return Args.Invalid("Unknown argumnent: $option")
+                }
+            }
+            return Args.Run(config)
         }
     }
 }
