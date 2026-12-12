@@ -1,5 +1,6 @@
 // Builds a representative show used by the master tests and sample tools.
-import patchbuilding.ShowBuilder
+package patchbuilding
+
 import dev.archx.schema.Attribute
 import dev.archx.schema.Precedence
 import dev.archx.schema.Showfile

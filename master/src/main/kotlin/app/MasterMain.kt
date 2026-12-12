@@ -1,5 +1,8 @@
 package archx.master.app
 
+import patchbuilding.ExampleShow
+import kotlin.system.exitProcess
+
 /**
  * Programm "master" (Phase 2): startet den Master mit der eingebauten Beispielshow.
  *
@@ -35,5 +38,34 @@ package archx.master.app
  * Bis zur Implementierung beendet sich das Programm mit einer Meldung.
  */
 fun main(args: Array<String>) {
-    System.err.println("master: noch nicht implementiert (siehe TODO in MasterMain.kt) - Argumente: ${args.joinToString(" ")}")
+   val config = when(val args = MasterConfig.parse(args)) {
+        MasterConfig.Args.Help -> {
+            println(MasterConfig.usage())
+            return
+        }
+
+        is MasterConfig.Args.Invalid -> {
+            System.err.println("${args.message}\n${MasterConfig.usage()}")
+            exitProcess(2)
+        }
+
+        is MasterConfig.Args.Run -> args.config
+    }
+
+    val show = ExampleShow().exampleShow()
+    val app = MasterApp(config, show)
+
+    try {
+        app.start()
+    }catch(e: Exception) {
+        System.err.println(e.message)
+        exitProcess(1)
+    }
+
+  Runtime.getRuntime().addShutdownHook(Thread {app.close()})
+
+    println("master läuft: GUI 127.0.0.1:${app.guiPort}, DMX ${config.dmxHost}:${config.dmxPort}")
+    Thread.currentThread().join()
+
+
 }
