@@ -39,10 +39,18 @@ void DmxOutputSink::setFrame(std::uint16_t universe, const UniverseData& data) {
   // TEST
   //   test_dmx_output_sink.cpp: Universen-Zuordnung (0, 1, 32767), alle 512 Bytes, neuer Rahmen ersetzt alten,
   //   Universen 32768 und 65535 werden ohne Ausnahme verworfen und gezählt.
-  (void)universe;
-  (void)data;
-  (void)output_;
-  ARCHX_TODO("DmxOutputSink::setFrame");
+
+  if (universe >= 32768) {
+    ++rejected_;
+    return;
+  }
+
+  try {
+    std::vector<std::uint8_t> frame(data.begin(), data.end());
+    output_.SetFrame(static_cast<std::uint16_t>(universe + 1), frame);
+  }catch (const std::invalid_argument&) {
+    rejected_++;
+  }
 }
 
 }  // namespace archx::dmx::link

@@ -98,3 +98,21 @@ foreach(t frame_codec dmx_frame_proto link_session link_server)
     add_test(NAME link_${t} COMMAND test_${t})
 endforeach()
 
+
+# --- 2.6: DMX-Submaster ---
+target_sources(archx_dmx_link PRIVATE
+        dmx/link/dmx_output_sink.cpp
+        dmx/link/submaster_config.cpp
+        dmx/link/dmx_submaster.cpp)
+target_link_libraries(archx_dmx_link PUBLIC archx_dmx)
+
+add_executable(dmx_submaster dmx/submaster/dmx_submaster_main.cpp)
+target_link_libraries(dmx_submaster PRIVATE archx_dmx_link)
+
+foreach(t dmx_output_sink submaster_config dmx_submaster)
+    add_executable(test_${t} dmx/tests/link/test_${t}.cpp)
+    target_link_libraries(test_${t} PRIVATE archx_dmx_link)
+    target_compile_definitions(test_${t} PRIVATE ARCHX_VECTORS_PATH="${ARCHX_VECTORS_FILE}")
+    add_test(NAME link_${t} COMMAND test_${t})
+endforeach()
+
