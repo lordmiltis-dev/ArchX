@@ -49,8 +49,19 @@ void DmxSubmaster::Start() {
   //
   // TEST
   //   test_dmx_submaster.cpp: start_twice_throws, start_on_busy_link_port_throws_and_leaves_nothing_running.
-  (void)config_;
-  ARCHX_TODO("DmxSubmaster::Start");
+
+  if (started_) {
+    throw std::logic_error("DmxSubmaster already started");
+  }
+
+  output_.Start();
+
+  if (!server_.start(config_.link_port)) {
+    output_.Stop();
+    throw std::runtime_error("Link Port allready taken or not bound");
+  }
+
+  started_ = true;
 }
 
 void DmxSubmaster::Stop() {
@@ -69,6 +80,10 @@ void DmxSubmaster::Stop() {
   //
   // TEST
   //   test_dmx_submaster.cpp: stop_is_idempotent..., stop_returns_quickly_and_silences_the_output.
+
+  server_.stop();
+  output_.Stop();
+  started_ = false;
 }
 
 }  // namespace archx::dmx::link

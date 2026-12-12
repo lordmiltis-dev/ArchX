@@ -53,9 +53,68 @@ ParseResult ParseSubmasterArgs(int argc, const char* const* argv) {
   //
   // TEST
   //   test_submaster_config.cpp (Vorgaben, alle Optionen, Hilfe, jede Fehlerart).
-  (void)argc;
-  (void)argv;
-  ARCHX_TODO("ParseSubmasterArgs");
+  ParseResult r;
+  auto fail = [&](std::string_view option, std::string_view reason) -> ParseResult {
+    r.ok = false;
+    r.error = std::string(option)+ ": "+std::string(reason);
+    return r;
+  };
+
+  for (int i = 1; i < argc; ++i) {
+    std::string_view arg = argv[i];
+    if (arg == "-h" || arg == "--help") {
+      r.ok = true;
+      r.help = true;
+      return r;
+    }
+
+    if (arg == "--link-port" || arg == "--artnet-port" || arg == "--fps" || arg == "--target-ip") {
+      if (i+1 >= argc) {
+        return fail(arg, "Invalid Value Missing");
+      }
+      std::string_view val = argv[++i];
+
+      if (arg == "--link-port" || arg == "--artnet-port") {
+        int port = 0;
+        auto [ptr, ec] = std::from_chars(val.data(), val.data() + val.size(), port);
+        if (ec != std::errc() || ptr != val.data() + val.size()) {
+          return fail(arg, "Invalid Portnumber");
+        }
+
+        int min_port = (arg == "--link-port") ? 0 : 1;
+        if (port < min_port || port > 65535) {
+          return fail(arg, "Port number out of range");
+        }
+
+        if (arg == "--link-port") {
+          r.config.link_port = static_cast<std::uint16_t>(port);
+        }else {
+          r.config.artnet_port = static_cast<std::uint16_t>(port);
+        }
+      }else if (arg == "--fps") {
+        double fps = 0.0;
+        auto [ptr, ec] = std::from_chars(val.data(), val.data() + val.size(), fps);
+        if (ec != std::errc() || ptr != val.data() + val.size() || !std::isfinite(fps)) {
+          return fail(arg, "Invalid FPS");
+        }
+        if (fps < 1.0 || fps > 100.0) {
+          return fail(arg, "FPS out of range");
+        }
+        r.config.frames_per_second = fps;
+      }else if (arg == "--target-ip") {
+        std::string ip_str(val);
+        in_addr addr{};
+        if (inet_pton(AF_INET, ip_str.c_str(), &addr) != 1) {
+          return fail(arg, "Invalid IPv4 Address");
+        }
+        r.config.target_ip = std::move(ip_str);
+      }
+    }else {
+      return fail(arg, "Unknown Option");
+    }
+  }
+  r.ok = true;
+  return r;
 }
 
 }  // namespace archx::dmx::link

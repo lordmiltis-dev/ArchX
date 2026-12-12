@@ -4,6 +4,7 @@ import patchbuilding.validateShow
 import dev.archx.schema.PatchEntry
 import dev.archx.schema.Showfile
 import dev.archx.schema.copy
+import patchbuilding.ExampleShow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

@@ -3,6 +3,7 @@ import patchbuilding.ShowBuilder
 import dev.archx.schema.Attribute
 import dev.archx.schema.FixtureType
 import dev.archx.schema.Showfile
+import patchbuilding.ExampleShow
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals

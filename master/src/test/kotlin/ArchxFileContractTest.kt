@@ -1,6 +1,7 @@
 // Verifies that Kotlin can read the .archx container produced by the Rust interpreter.
 import patchbuilding.ShowBuilder
 import dev.archx.schema.Showfile
+import patchbuilding.ExampleShow
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
