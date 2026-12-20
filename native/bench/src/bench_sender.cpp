@@ -1,13 +1,78 @@
 #include "../include/bench/bench_sender.h"
 
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include <cerrno>
+#include <chrono>
+#include <cstring>
+#include <thread>
+#include <vector>
+
 #include "../include/bench/clock.h"
 #include "../include/bench/pacer.h"
 #include "../include/bench/probe.h"
-#include "../include/bench/todo.h"
 // Rahmenbildung der Link-Leitung wiederverwenden (4 Bytes Länge + Payload):
 #include "../../dmx/include/link/frame_codec.h"
 
 namespace archx::bench {
+
+namespace {
+
+// Connects to host:port (IPv4 address), retrying every 10 ms until the timeout. Returns the socket or -1 and sets error.
+int ConnectWithTimeout(const SenderOptions& options, std::string& error) {
+  sockaddr_in addr{};
+  addr.sin_family = AF_INET;
+  addr.sin_port = htons(options.port);
+  if (inet_pton(AF_INET, options.host.c_str(), &addr.sin_addr) != 1) {
+    error = "invalid IPv4 address: " + options.host;
+    return -1;
+  }
+  const auto give_up = std::chrono::steady_clock::now() + std::chrono::milliseconds(options.connect_timeout_ms);
+  int last_errno = 0;
+  for (;;) {
+    const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
+    if (fd < 0) {
+      error = std::string("socket: ") + std::strerror(errno);
+      return -1;
+    }
+    if (::connect(fd, reinterpret_cast<const sockaddr*>(&addr), sizeof addr) == 0) return fd;
+    last_errno = errno;
+    ::close(fd);
+    if (std::chrono::steady_clock::now() >= give_up) break;
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  }
+  error = "connect to " + options.host + ":" + std::to_string(options.port) + " failed: " + std::strerror(last_errno);
+  return -1;
+}
+
+// Writes the whole buffer; send() may write less. MSG_NOSIGNAL: a closed receiver is an error, not SIGPIPE.
+bool SendAll(int fd, const std::vector<std::uint8_t>& buf, std::string& error) {
+  std::size_t off = 0;
+  while (off < buf.size()) {
+    const ssize_t n = ::send(fd, buf.data() + off, buf.size() - off, MSG_NOSIGNAL);
+    if (n < 0) {
+      if (errno == EINTR) continue;
+      error = std::string("send: ") + std::strerror(errno);
+      return false;
+    }
+    off += static_cast<std::size_t>(n);
+  }
+  return true;
+}
+
+struct StreamState {
+  explicit StreamState(const StreamSpec& s) : spec(s), planner(s.hz) {}
+  StreamSpec spec;
+  TickPlanner planner;
+  bool has_plan = false;
+  TickPlan plan;
+};
+
+}  // namespace
 
 SenderResult RunSender(const Scenario& scenario, const SenderOptions& options) {
   // ZIEL
@@ -50,9 +115,75 @@ SenderResult RunSender(const Scenario& scenario, const SenderOptions& options) {
   //
   // TEST
   //   test_bench_loopback.cpp
-  (void)scenario;
-  (void)options;
-  ARCHX_TODO("RunSender");
+  SenderResult result;
+  const int fd = ConnectWithTimeout(options, result.error);
+  if (fd < 0) return result;
+  result.connected = true;
+
+  if (options.tcp_nodelay) {
+    const int one = 1;
+    ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+  }
+
+  std::vector<StreamState> streams;
+  streams.reserve(scenario.streams.size());
+  for (const auto& spec : scenario.streams) streams.emplace_back(spec);
+
+  const double seconds = options.seconds > 0 ? options.seconds : scenario.seconds;
+  const auto duration_ns = static_cast<std::int64_t>(seconds * 1e9);
+  const std::int64_t start = NowNs();
+  std::uint64_t seq = 0;   // one counter for all streams: no gaps, no duplicates at the receiver
+
+  while (!streams.empty()) {
+    // Plan every stream that has no pending tick, judged by the current time (a late stream skips ahead here).
+    const std::int64_t now = NowNs() - start;
+    StreamState* next = nullptr;
+    for (auto& st : streams) {
+      if (!st.has_plan) {
+        st.plan = st.planner.Next(now);
+        st.has_plan = true;
+      }
+      if (next == nullptr || st.plan.deadline_ns < next->plan.deadline_ns) next = &st;
+    }
+    if (next->plan.deadline_ns >= duration_ns) break;
+
+    if (next->plan.deadline_ns > NowNs() - start) {
+      std::this_thread::sleep_until(
+          std::chrono::steady_clock::time_point(std::chrono::nanoseconds(start + next->plan.deadline_ns)));
+    }
+    result.skipped_ticks += next->plan.skipped;
+    next->has_plan = false;
+
+    const StreamSpec& spec = next->spec;
+    if (spec.batched) {
+      const std::int64_t ts = NowNs();   // one timestamp for the whole tick, taken before the buffer is built
+      std::vector<std::uint8_t> buf;
+      for (int i = 0; i < spec.burst; ++i) {
+        const auto frame = archx::dmx::link::encodeFrame(MakeProbe(seq + static_cast<std::uint64_t>(i), ts, spec.message_size));
+        buf.insert(buf.end(), frame.begin(), frame.end());
+      }
+      if (!SendAll(fd, buf, result.error)) break;
+      seq += static_cast<std::uint64_t>(spec.burst);
+      result.sent += static_cast<std::uint64_t>(spec.burst);
+    } else {
+      bool failed = false;
+      for (int i = 0; i < spec.burst; ++i) {
+        const auto frame = archx::dmx::link::encodeFrame(MakeProbe(seq, NowNs(), spec.message_size));
+        if (!SendAll(fd, frame, result.error)) {
+          failed = true;
+          break;
+        }
+        ++seq;
+        ++result.sent;
+      }
+      if (failed) break;
+    }
+  }
+
+  result.duration_s = static_cast<double>(NowNs() - start) / 1e9;
+  ::shutdown(fd, SHUT_WR);   // the receiver sees EOF
+  ::close(fd);
+  return result;
 }
 
 }  // namespace archx::bench

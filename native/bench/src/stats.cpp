@@ -4,7 +4,6 @@
 #include <cmath>
 #include <stdexcept>
 
-#include "../include/bench/todo.h"
 
 namespace archx::bench {
 
@@ -33,9 +32,15 @@ double Percentile(const std::vector<double>& sorted_ascending, double p) {
   //
   // TEST
   //   test_bench_stats.cpp
-  (void)sorted_ascending;
-  (void)p;
-  ARCHX_TODO("Percentile");
+  if (sorted_ascending.empty() || std::isnan(p) || p < 0.0 || p > 100.0) {
+    throw std::invalid_argument("Percentile: empty list or p outside 0..100");
+  }
+  if (p == 0.0) return sorted_ascending.front();
+  const auto n = sorted_ascending.size();
+  // The small tolerance keeps 99.9 % of 1000 at rank 999 (99.9 * 1000 / 100 is 999.0000000000001 in floating point).
+  auto rank = static_cast<std::size_t>(std::ceil(p * static_cast<double>(n) / 100.0 - 1e-9));
+  rank = std::clamp<std::size_t>(rank, 1, n);
+  return sorted_ascending[rank - 1];
 }
 
 Summary Summarize(std::vector<double> samples) {
@@ -62,8 +67,28 @@ Summary Summarize(std::vector<double> samples) {
   //
   // TEST
   //   test_bench_stats.cpp
-  (void)samples;
-  ARCHX_TODO("Summarize");
+  if (std::any_of(samples.begin(), samples.end(), [](double v) { return std::isnan(v); })) {
+    throw std::invalid_argument("Summarize: NaN in samples");
+  }
+  Summary s;
+  if (samples.empty()) return s;
+  std::sort(samples.begin(), samples.end());
+  const auto n = static_cast<double>(samples.size());
+  s.count = samples.size();
+  s.min = samples.front();
+  s.max = samples.back();
+  long double sum = 0;
+  for (double v : samples) sum += v;
+  const auto mean = static_cast<double>(sum / samples.size());
+  s.mean = mean;
+  long double sq = 0;
+  for (double v : samples) sq += static_cast<long double>(v - mean) * (v - mean);
+  s.stddev = std::sqrt(static_cast<double>(sq / n));
+  s.p50 = Percentile(samples, 50);
+  s.p90 = Percentile(samples, 90);
+  s.p99 = Percentile(samples, 99);
+  s.p999 = Percentile(samples, 99.9);
+  return s;
 }
 
 }  // namespace archx::bench

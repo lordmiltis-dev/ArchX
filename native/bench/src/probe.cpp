@@ -2,7 +2,6 @@
 
 #include <stdexcept>
 
-#include "../include/bench/todo.h"
 
 namespace archx::bench {
 
@@ -28,10 +27,16 @@ std::vector<std::uint8_t> MakeProbe(std::uint64_t seq, std::int64_t send_ns, std
   //
   // TEST
   //   test_bench_probe.cpp (Referenzwerte, Grenzen, Rundreise).
-  (void)seq;
-  (void)send_ns;
-  (void)size;
-  ARCHX_TODO("MakeProbe");
+  if (size < kProbeHeaderSize || size > kMaxProbeSize) {
+    throw std::invalid_argument("MakeProbe: size must be 16..65536");
+  }
+  std::vector<std::uint8_t> out(size, 0xA5);
+  const auto raw_send = static_cast<std::uint64_t>(send_ns);
+  for (std::size_t i = 0; i < 8; ++i) {
+    out[i] = static_cast<std::uint8_t>((seq >> (8 * i)) & 0xFF);
+    out[8 + i] = static_cast<std::uint8_t>((raw_send >> (8 * i)) & 0xFF);
+  }
+  return out;
 }
 
 std::optional<Probe> ParseProbe(const std::uint8_t* data, std::size_t size) {
@@ -49,9 +54,14 @@ std::optional<Probe> ParseProbe(const std::uint8_t* data, std::size_t size) {
   //
   // TEST
   //   test_bench_probe.cpp
-  (void)data;
-  (void)size;
-  ARCHX_TODO("ParseProbe");
+  if (data == nullptr || size < kProbeHeaderSize) return std::nullopt;
+  std::uint64_t seq = 0;
+  std::uint64_t raw = 0;
+  for (std::size_t i = 0; i < 8; ++i) {
+    seq |= static_cast<std::uint64_t>(data[i]) << (8 * i);
+    raw |= static_cast<std::uint64_t>(data[8 + i]) << (8 * i);
+  }
+  return Probe{seq, static_cast<std::int64_t>(raw)};
 }
 
 }  // namespace archx::bench

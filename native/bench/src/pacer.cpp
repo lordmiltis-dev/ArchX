@@ -5,7 +5,6 @@
 #include <thread>
 
 #include "../include/bench/clock.h"
-#include "../include/bench/todo.h"
 
 namespace archx::bench {
 
@@ -29,15 +28,16 @@ std::int64_t TickTimeNs(double hz, std::uint64_t k) {
   //
   // TEST
   //   test_bench_pacer.cpp
-  (void)hz;
-  (void)k;
-  ARCHX_TODO("TickTimeNs");
+  if (!std::isfinite(hz) || hz <= 0.0) {
+    throw std::invalid_argument("TickTimeNs: hz must be finite and > 0");
+  }
+  return std::llround(static_cast<double>(k) * 1e9 / hz);
 }
 
 TickPlanner::TickPlanner(double hz) : hz_(hz) {
   // TODO: hz prüfen (wie TickTimeNs: <= 0, NaN, unendlich -> std::invalid_argument).
   //       Tipp: TickTimeNs(hz, 1) aufrufen, es wirft schon für ungültige Werte.
-  ARCHX_TODO("TickPlanner::TickPlanner");
+  TickTimeNs(hz, 1);   // throws for invalid rates
 }
 
 TickPlan TickPlanner::Next(std::int64_t now_ns) {
@@ -66,8 +66,19 @@ TickPlan TickPlanner::Next(std::int64_t now_ns) {
   //
   // TEST
   //   test_bench_pacer.cpp (planner_*).
-  (void)now_ns;
-  ARCHX_TODO("TickPlanner::Next");
+  TickPlan plan;
+  if (now_ns <= TickTimeNs(hz_, next_ + 1)) {
+    plan.index = next_;
+    plan.deadline_ns = TickTimeNs(hz_, next_);
+  } else {
+    auto index = static_cast<std::uint64_t>(static_cast<double>(now_ns) * hz_ / 1e9);
+    if (index < next_) index = next_;
+    plan.index = index;
+    plan.skipped = index - next_;
+    plan.deadline_ns = TickTimeNs(hz_, index);
+  }
+  next_ = plan.index + 1;
+  return plan;
 }
 
 Pacer::Pacer(double hz) : planner_(hz), start_ns_(NowNs()) {}
@@ -89,7 +100,12 @@ TickPlan Pacer::WaitNext() {
   //
   // TEST
   //   test_bench_pacer.cpp (pacer_*): Anzahl der Takte in 300 ms und keine Drift.
-  ARCHX_TODO("Pacer::WaitNext");
+  const TickPlan plan = planner_.Next(NowNs() - start_ns_);
+  if (NowNs() - start_ns_ < plan.deadline_ns) {
+    std::this_thread::sleep_until(
+        std::chrono::steady_clock::time_point(std::chrono::nanoseconds(start_ns_ + plan.deadline_ns)));
+  }
+  return plan;
 }
 
 }  // namespace archx::bench

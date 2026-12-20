@@ -2,8 +2,6 @@
 
 #include <cstdio>
 
-#include "../include/bench/todo.h"
-
 namespace archx::bench {
 
 // Hilfe (fertig).
@@ -16,6 +14,35 @@ std::string Fixed3(double v) {
   }
   return s;
 }
+
+namespace {
+
+// Escapes a string for JSON: quote, backslash, \n \r \t and other control characters below 0x20 as \u00XX.
+// Measured values are finite; Fixed3 would print "nan"/"inf" (invalid JSON) for anything else.
+std::string Escape(const std::string& in) {
+  std::string out;
+  for (const char ch : in) {
+    const auto c = static_cast<unsigned char>(ch);
+    switch (c) {
+      case '"': out += "\\\""; break;
+      case '\\': out += "\\\\"; break;
+      case '\n': out += "\\n"; break;
+      case '\r': out += "\\r"; break;
+      case '\t': out += "\\t"; break;
+      default:
+        if (c < 0x20) {
+          char buf[8];
+          std::snprintf(buf, sizeof buf, "\\u%04x", c);
+          out += buf;
+        } else {
+          out += ch;
+        }
+    }
+  }
+  return out;
+}
+
+}  // namespace
 
 std::string ToJson(const BenchReport& r) {
   // ZIEL
@@ -41,8 +68,29 @@ std::string ToJson(const BenchReport& r) {
   //
   // TEST
   //   test_bench_report.cpp (Gold-String).
-  (void)r;
-  ARCHX_TODO("ToJson");
+  std::string out;
+  const auto num = [](std::uint64_t v) { return std::to_string(v); };
+  const auto summary = [&](const Summary& s) {
+    return "{\"count\":" + num(s.count) + ",\"min\":" + Fixed3(s.min) + ",\"max\":" + Fixed3(s.max) +
+           ",\"mean\":" + Fixed3(s.mean) + ",\"stddev\":" + Fixed3(s.stddev) + ",\"p50\":" + Fixed3(s.p50) +
+           ",\"p90\":" + Fixed3(s.p90) + ",\"p99\":" + Fixed3(s.p99) + ",\"p999\":" + Fixed3(s.p999) + "}";
+  };
+  out += "{\"scenario\":\"" + Escape(r.scenario) + "\"";
+  out += ",\"sent\":" + num(r.sent);
+  out += ",\"received\":" + num(r.received);
+  out += ",\"unique\":" + num(r.unique);
+  out += ",\"duplicates\":" + num(r.duplicates);
+  out += ",\"reordered\":" + num(r.reordered);
+  out += ",\"lost\":" + num(r.lost);
+  out += ",\"negative_latency\":" + num(r.negative_latency);
+  out += ",\"framing_errors\":" + num(r.framing_errors);
+  out += ",\"bad_probes\":" + num(r.bad_probes);
+  out += ",\"duration_s\":" + Fixed3(r.duration_s);
+  out += ",\"jitter_us\":" + Fixed3(r.jitter_us);
+  out += ",\"latency_us\":" + summary(r.latency_us);
+  out += ",\"interarrival_us\":" + summary(r.interarrival_us);
+  out += "}";
+  return out;
 }
 
 std::string ToText(const BenchReport& r) {
@@ -58,8 +106,15 @@ std::string ToText(const BenchReport& r) {
   //
   // TEST
   //   test_bench_report.cpp
-  (void)r;
-  ARCHX_TODO("ToText");
+  std::string out;
+  out += "Szenario " + r.scenario + ", Dauer " + Fixed3(r.duration_s) + " s\n";
+  out += "gesendet " + std::to_string(r.sent) + ", empfangen " + std::to_string(r.received) + ", lost " +
+         std::to_string(r.lost) + ", Duplikate " + std::to_string(r.duplicates) + ", umsortiert " +
+         std::to_string(r.reordered) + "\n";
+  out += "Latenz us: p50 " + Fixed3(r.latency_us.p50) + ", p90 " + Fixed3(r.latency_us.p90) + ", p99 " +
+         Fixed3(r.latency_us.p99) + ", p999 " + Fixed3(r.latency_us.p999) + ", max " + Fixed3(r.latency_us.max) + "\n";
+  out += "jitter " + Fixed3(r.jitter_us) + " us, Ankunftsabstand p99 " + Fixed3(r.interarrival_us.p99) + " us\n";
+  return out;
 }
 
 }  // namespace archx::bench

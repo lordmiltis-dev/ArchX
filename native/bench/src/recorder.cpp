@@ -2,8 +2,6 @@
 
 #include <algorithm>
 
-#include "../include/bench/todo.h"
-
 namespace archx::bench {
 
 void LatencyRecorder::OnReceive(std::uint64_t seq, std::int64_t send_ns, std::int64_t recv_ns) {
@@ -35,10 +33,26 @@ void LatencyRecorder::OnReceive(std::uint64_t seq, std::int64_t send_ns, std::in
   //
   // TEST
   //   test_bench_recorder.cpp
-  (void)seq;
-  (void)send_ns;
-  (void)recv_ns;
-  ARCHX_TODO("LatencyRecorder::OnReceive");
+  ++received_;
+  if (have_last_ && recv_ns >= last_recv_ns_) {
+    interarrival_us_.push_back(static_cast<double>(recv_ns - last_recv_ns_) / 1000.0);
+  }
+  last_recv_ns_ = recv_ns;
+  have_last_ = true;
+
+  if (!seen_.insert(seq).second) {
+    ++duplicates_;
+    return;
+  }
+  if (seq < highest_seq_) ++reordered_;
+  highest_seq_ = std::max(highest_seq_, seq);
+
+  const std::int64_t latency_ns = recv_ns - send_ns;
+  if (latency_ns < 0) {
+    ++negative_latency_;
+  } else {
+    latencies_us_.push_back(static_cast<double>(latency_ns) / 1000.0);
+  }
 }
 
 BenchReport LatencyRecorder::Finish(std::uint64_t expected_sent, double duration_s, const std::string& scenario) const {
@@ -62,10 +76,22 @@ BenchReport LatencyRecorder::Finish(std::uint64_t expected_sent, double duration
   //
   // TEST
   //   test_bench_recorder.cpp
-  (void)expected_sent;
-  (void)duration_s;
-  (void)scenario;
-  ARCHX_TODO("LatencyRecorder::Finish");
+  BenchReport r;
+  r.scenario = scenario;
+  r.sent = expected_sent;
+  r.duration_s = duration_s;
+  r.received = received_;
+  r.unique = seen_.size();
+  r.duplicates = duplicates_;
+  r.reordered = reordered_;
+  r.negative_latency = negative_latency_;
+  r.bad_probes = bad_probes_;
+  r.framing_errors = framing_errors_;
+  r.lost = r.unique < expected_sent ? expected_sent - r.unique : 0;
+  r.latency_us = Summarize(latencies_us_);
+  r.interarrival_us = Summarize(interarrival_us_);
+  r.jitter_us = r.latency_us.stddev;
+  return r;
 }
 
 }  // namespace archx::bench
