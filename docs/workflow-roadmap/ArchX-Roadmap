@@ -1,0 +1,82 @@
+Phase 0: Fundament (Wochen, nicht Monate)
+Monorepo mit einem Ordner pro Modul, CI (Build und Tests für Kotlin, C++, Python) und eine Lizenzentscheidung (z.B. Apache-2.0 oder GPL, je nachdem, wie offen Extensions sein sollen).
+Eine Notiz pro Architekturentscheidung (ADR). Entscheide jetzt, ob der native Teil C++ oder Rust wird.
+Das IPC-Schema (FlatBuffers oder Protobuf) als eigenes Verzeichnis, aus dem alle Sprachen ihre Bindings generieren.
+
+Fertig, wenn: ein leeres Gerüst in CI baut und ein Dummy-Nachricht zwischen Kotlin und C++ hin- und herläuft.
+
+Phase 1: Datenmodell und .archx
+Entities: Fixture-Typ, Patch, Gruppe, Palette, Cue, Playback, Effekt, 2D-Plan.
+.archx als versioniertes Schema (inkl. Migrationen) und ein Append-only-Journal für alle Änderungen. Daraus ergeben sich Autosave, Undo/Redo und Crash-Recovery.
+Eine Testsuite, die Dateien speichert, lädt und vergleicht.
+
+Fertig, wenn: ein Showfile verlustfrei gespeichert und geladen wird und ein simulierter Absturz keine Daten kostet.
+
+Phase 2: Vertical Slice “Erste Lampe” (Meilenstein 1)
+Kotlin-Master mit minimalem Patch und HTP/LTP-Merging.
+DMX-Submaster mit sACN/Art-Net in der 44Hz-Schleife.
+Eine Minimal-UI (Compose) mit einem Fader und einem Patch-Dialog.
+Anfangs noch alles in einem Prozess, ohne Divider.
+
+Fertig, wenn: ein UI-Fader eine echte Lampe oder einen Visualizer steuert.
+
+Phase 3: Prozess-Infrastruktur
+Divider/Assembler: Event-Bündelung zu Status-Frames. Der Hot-Path läuft über FFM API und Shared-Memory-Ringpuffer, langsame Pfade über ZeroMQ.
+Supervisor und Watchdog: Prozesse starten, überwachen und neu starten.
+Simulator: virtuelle Pulte und Fixtures sowie Aufnahme und Wiedergabe von USB-Traffic.
+Benchmarks für Latenz und Jitter von Anfang an, als automatischer Test.
+
+Fertig, wenn: der Master eine killed-und-neugestartete Submaster-Komponente überlebt, ohne dass die Ausgabe stehen bleibt.
+
+Phase 4: Extension-API v0
+Typen: Hardware-Treiber, Output, Importer/Exporter, Fixture-Library, UI. Versioniert und sprachneutral.
+Loader mit Manifest, Berechtigungen und Kompatibilitätsprüfung.
+Eine Beispiel-Extension pro Typ als Dokumentation.
+
+Fertig, wenn: eine Extension ohne Änderung am Core nachgeladen werden kann.
+
+Phase 5: Konsolenlogik (Meilenstein 2: “Erste Show”)
+
+Reihenfolge: Programmer → Gruppen → Paletten → Cues/Cuelisten → Playbacks → Tracking → Effekt-Engine → Timecode. Jedes Stück bekommt Tests gegen definierte Beispiel-Shows.
+
+Fertig, wenn: du eine kleine Show per UI programmierst, sie speicherst und fehlerfrei abspielst.
+
+Phase 6: Fixture-Library
+Fixture-Library-Submaster, zuerst mit eigenem Mini-Format, danach der Import der vom Nutzer heruntergeladenen Onyx-Library als Extension.
+GDTF als zweiter Weg, weil es ein offener Standard ist.
+
+Fertig, wenn: echte Onyx-Fixtures gepatcht werden und korrekt reagieren.
+
+Phase 7: Erstes Pult (Meilenstein 3)
+USB-Submaster und Extension-Zuweisung beim ersten Anschließen.
+Zuerst ein einfacher HID-/MIDI-Controller, damit die Treiber-API validiert wird, bevor du dich am schwersten Pult versuchst.
+Danach ein erstes Onyx-Pult mit Protokoll-Mitschnitt (usbmon/Wireshark), Rückkanal für LEDs und Motorfader zuletzt.
+
+Fertig, wenn: ein physischer Fader die Lampe live steuert und die Fader am Bildschirm mitlaufen.
+
+Phase 8: Savefile-Interpreter (Meilenstein 4)
+Zuerst Snapshot-Export des Masters nach .archx im Hintergrund, ohne den Master zu blockieren.
+Danach Onyx-Showfile-Import als Importer-Extension, mit einem Bericht über nicht übertragbare Elemente.
+Export-Extensions kommen zuletzt (GDTF/MVR, andere Formate).
+
+Fertig, wenn: du eine echte Onyx-Show lädst und sie sinnvoll läuft.
+
+Phase 9: UI-Ausbau
+
+Onyx-ähnliche Ansichten: Patch, 2D-Plan, Playbacks, Layouts, Programmer. Danach UI-Extensions und eine Web-/Tablet-Fernsteuerung.
+
+Phase 10: Pixel-Mapping und DyLOS
+
+Zuerst ein eigenes Mapping auf Basis der 2D-Liste und GPU-Rendering, danach DyLOS-Content-Kompatibilität. Das ist das aufwendigste und rechtlich heikelste Modul, deshalb steht es hinten.
+
+Phase 11: Härtung und ArchXOs (Alpha)
+RT-Kernel, Image, Autostart und Failover zwischen zwei Instanzen.
+Dauertests (24h+ Soak) und Absturz-Tests mit abgezogenen Kabeln.
+Entwickler-Doku, SDK, Extension-Vorlagen und erste Tester aus der Lichttechnik-Szene.
+Regeln für alle Phasen
+Simulator vor Hardware, Tests vor Features.
+Kein neues Modul, bevor das vorige seinen “Fertig, wenn”-Test besteht.
+Das Schema und die IPC-Verträge nur versioniert ändern.
+Rechtliches (Lizenzen, Reverse Engineering, Markennamen) früh klären, nicht erst vor einem Release.
+
+Die Phasen 0 bis 5 sind der Kern, danach folgen Phasen, die sich teilweise parallel bearbeiten lassen (6, 7 und 8). Ich würde ehrlich einplanen, dass das Ganze für eine einzelne Person mehrere Jahre braucht. Meilenstein 1 und 2 sind schon für sich nutzbar, und das hält die Motivation hoch.

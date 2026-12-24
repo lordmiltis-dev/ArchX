@@ -75,7 +75,7 @@ class MasterApp(
         //   MasterAppTest: guiPortBusy..., startTwiceFails, startOpensTheGuiPortAndTheGuiGetsTheShowView.
 
         synchronized(lock){
-            check(!started && !closed){"Master allready started"}
+            check(!started && !closed){"Master already started"}
             started = true
         }
 

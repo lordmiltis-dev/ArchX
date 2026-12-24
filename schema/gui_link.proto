@@ -19,10 +19,12 @@ message GuiToMaster {
 }
 
 // Ein Regler wurde bewegt. value: 0.0 .. 1.0 (wie im ValueEngine des Masters).
+// cell: optionale Zellnummer bei Pixel-Fixtures (1-basiert, 0 = gesamte Fixture).
 message SetValue {
   uint32 patch_id = 1;
   string attribute = 2;   // z. B. "Rot", "Dimmer"
   float value = 3;
+  uint32 cell = 4;        // optional, nur bei Pixel-Fixtures relevant
 }
 
 // ---------------------------------------------------------------- Master -> GUI
@@ -54,4 +56,5 @@ message ValueChanged {
   uint32 patch_id = 1;
   string attribute = 2;
   float value = 3;
+  uint32 cell = 4;        // optional, nur bei Pixel-Fixtures relevant
 }

@@ -83,7 +83,7 @@ data class MasterConfig(
                         }
                         val value = args[i + 1].toIntOrNull()
                         if (value == null || value !in  0..65535){
-                            return Args.Invalid("--gui-port: invalid prt '${args[i + 1]}. expected 0..65535")
+                            return Args.Invalid("--gui-port: invalid port '${args[i + 1]}. expected 0..65535")
                         }
                         config = config.copy(guiPort = value)
                         i += 2
@@ -95,7 +95,7 @@ data class MasterConfig(
                         }
                         val value = args[i + 1].toIntOrNull()
                         if (value == null || value !in  1..65535){
-                            return Args.Invalid("--dmx-port: invalid prt '${args[i + 1]}. expected 1..65535")
+                            return Args.Invalid("--dmx-port: invalid port '${args[i + 1]}. expected 1..65535")
                         }
                         config = config.copy(dmxPort = value)
                         i += 2
@@ -112,7 +112,7 @@ data class MasterConfig(
                         config = config.copy(dmxHost = host)
                         i += 2
                     }
-                    else -> return Args.Invalid("Unknown argumnent: $option")
+                    else -> return Args.Invalid("Unknown argument: $option")
                 }
             }
             return Args.Run(config)

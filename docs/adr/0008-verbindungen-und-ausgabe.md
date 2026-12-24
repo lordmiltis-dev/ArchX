@@ -1,7 +1,7 @@
 # ADR 0008: Verbindungen zwischen den Prozessen und Ausgabe (Phase 2, Zielbild Phase 3 und 7)
 
-- **Status:** Vorläufig (Entwurf; Teil "Entscheidung" wird mit dem Handtest aus Schritt 2.6 bestätigt, Teil "Zielbild" ist ein Vorschlag)
-- **Datum:** 2026-12-06 (überarbeitet)
+- **Status:** Angenommen (Handtest Schritt 2.6 bestätigt; Zielbild bleibt Vorschlag für Phase 3/7)
+- **Datum:** 2026-12-06 (überarbeitet), Status aktualisiert nach Handtest Schritt 2.6
 
 ## Kontext
 

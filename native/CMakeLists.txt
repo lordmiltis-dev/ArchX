@@ -65,7 +65,6 @@ target_link_libraries(artnet_out PRIVATE archx_dmx)
 
 # --- DMX-Ausgabe (Sendeschleife) ---
 find_package(Threads REQUIRED)
-target_sources(archx_dmx PRIVATE dmx/ArtNet/dmx_output.cpp)
 target_link_libraries(archx_dmx PUBLIC Threads::Threads)
 
 add_executable(dmx_output_test dmx/ArtNet/tests/dmx_output_test.cpp)

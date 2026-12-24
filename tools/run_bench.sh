@@ -15,7 +15,7 @@
 #   SCENARIOS         durch Leerzeichen getrennte Namen            (Vorgabe: alle aus `link_bench_tx --list`)
 #   NODELAY_VARIANTS  "on", "off" oder "on off"                    (Vorgabe: on)
 #   OUT_DIR           Ergebnisordner                               (Vorgabe: bench-results, steht in .gitignore)
-set -u
+set -uo pipefail
 
 BUILD_DIR="${BUILD_DIR:-native/build-wsl}"
 TX="${TX:-cpp}"
@@ -37,7 +37,21 @@ SCENARIOS="${SCENARIOS:-$("$TX_BIN" --list)}"
 mkdir -p "$OUT_DIR"
 RESULT="$OUT_DIR/$(date +%Y%m%d-%H%M%S)-$TX.jsonl"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"; [ -n "${RX_PID:-}" ] && kill "$RX_PID" 2>/dev/null' EXIT
+RX_PID=""
+
+cleanup_rx() {
+  if [ -n "${RX_PID:-}" ]; then
+    kill "$RX_PID" 2>/dev/null || true
+    wait "$RX_PID" 2>/dev/null || true
+    RX_PID=""
+  fi
+}
+
+cleanup() {
+  cleanup_rx
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 
 # Einstellungen der Einzelstrom-Szenarien für den Kotlin-Sender: size hz burst batched
 kotlin_args() {
@@ -53,27 +67,41 @@ kotlin_args() {
 
 # Startet den Empfänger und wartet, bis er "wartet auf" meldet. Setzt RX_PID.
 start_rx() {
+  : >"$TMP/rx.json"
+  : >"$TMP/rx.err"
   "$RX_BIN" --port "$PORT" --scenario "$1" --timeout-s $((SECONDS_PER_RUN + 30)) >"$TMP/rx.json" 2>"$TMP/rx.err" &
   RX_PID=$!
   for _ in $(seq 1 100); do
-    grep -q "wartet auf" "$TMP/rx.err" 2>/dev/null && return 0
-    kill -0 "$RX_PID" 2>/dev/null || { echo "Empfänger beendet sich sofort:"; cat "$TMP/rx.err"; return 1; }
+    if grep -q "wartet auf" "$TMP/rx.err" 2>/dev/null; then
+      return 0
+    fi
+    if ! kill -0 "$RX_PID" 2>/dev/null; then
+      echo "Empfänger beendet sich sofort:" >&2
+      cat "$TMP/rx.err" >&2
+      RX_PID=""
+      return 1
+    fi
     sleep 0.05
   done
-  echo "Empfänger meldet sich nicht"; return 1
+  echo "Empfänger meldet sich nicht (Timeout beim Start)" >&2
+  cleanup_rx
+  return 1
 }
 
 # Läuft der Sender? Ergebnis (eine JSON-Zeile) nach $TMP/tx.json
 run_tx() {  # scenario nodelay seconds
+  : >"$TMP/tx.json"
   if [ "$TX" = cpp ]; then
     "$TX_BIN" --scenario "$1" --port "$PORT" --seconds "$3" --nodelay "$2" >"$TMP/tx.json"
   else
-    local a
-    a="$(kotlin_args "$1")" || { echo "Szenario $1 gibt es für den Kotlin-Sender nicht (mehrere Ströme)"; return 3; }
+    local a rc
+    a="$(kotlin_args "$1")" || { echo "Szenario $1 gibt es für den Kotlin-Sender nicht (mehrere Ströme)" >&2; return 3; }
     (cd master && ./gradlew -q benchTx --args="--port $PORT $a --seconds $3 --nodelay $2") >"$TMP/tx.raw"
-    local rc=$?
-    # nur die letzte Zeile, die wie JSON aussieht (Gradle kann Meldungen davorsetzen)
-    grep '^{' "$TMP/tx.raw" | tail -1 | sed "s/\"scenario\":\"kotlin\"/\"scenario\":\"$1\"/" >"$TMP/tx.json"
+    rc=$?
+    if [ "$rc" -eq 0 ]; then
+      # nur die letzte Zeile, die wie JSON aussieht (Gradle kann Meldungen davorsetzen)
+      grep '^{' "$TMP/tx.raw" | tail -1 | sed "s/\"scenario\":\"kotlin\"/\"scenario\":\"$1\"/" >"$TMP/tx.json" || true
+    fi
     return $rc
   fi
 }
@@ -81,34 +109,81 @@ run_tx() {  # scenario nodelay seconds
 merge() {  # Empfängerbericht + Senderergebnis + Beschriftung -> eine Zeile
   python3 - "$TMP/rx.json" "$TMP/tx.json" "$TX" >>"$RESULT" <<'PY'
 import json, sys
-rx = json.loads(open(sys.argv[1]).read().strip().splitlines()[-1])
-tx = json.loads(open(sys.argv[2]).read().strip().splitlines()[-1])
+
+def load_last_json(path, name):
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = [line.strip() for line in f if line.strip()]
+        if not lines:
+            raise ValueError(f"{name}-Ausgabe ist leer")
+        return json.loads(lines[-1])
+    except Exception as exc:
+        print(f"Fehler beim Lesen der {name}-Daten ({path}): {exc}", file=sys.stderr)
+        sys.exit(1)
+
+rx = load_last_json(sys.argv[1], "Empfänger")
+tx = load_last_json(sys.argv[2], "Sender")
 rx["label"] = sys.argv[3]
 rx["tx"] = {k: v for k, v in tx.items() if k != "scenario"}
 print(json.dumps(rx, separators=(",", ":")))
 PY
 }
 
+# Globbing deaktivieren, damit Wildcards in SCENARIOS/NODELAY_VARIANTS nicht expandiert werden
+set -f
+read -r -a SCENARIO_LIST <<< "$SCENARIOS"
+read -r -a NODELAY_LIST <<< "$NODELAY_VARIANTS"
+set +f
+
 failures=0
-for sc in $SCENARIOS; do
-  for nd in $NODELAY_VARIANTS; do
+for sc in "${SCENARIO_LIST[@]}"; do
+  if [ "$TX" = kotlin ] && ! kotlin_args "$sc" >/dev/null; then
+    echo "== Überspringe $sc (nicht unterstützt für TX=kotlin)"
+    continue
+  fi
+
+  for nd in "${NODELAY_LIST[@]}"; do
     echo "== $sc (nodelay $nd, $SECONDS_PER_RUN s, Sender $TX)"
+
     if [ "$TX" = kotlin ]; then   # Aufwärmen der JVM: kurzer Lauf, Ergebnis verwerfen
-      start_rx "warmup" && run_tx "$sc" "$nd" 2 >/dev/null 2>&1; wait "$RX_PID" 2>/dev/null; RX_PID=""
+      if start_rx "warmup"; then
+        run_tx "$sc" "$nd" 2 >/dev/null 2>&1 || true
+        cleanup_rx
+      fi
     fi
-    start_rx "$sc" || { failures=$((failures + 1)); continue; }
+
+    if ! start_rx "$sc"; then
+      failures=$((failures + 1))
+      continue
+    fi
+
     if ! run_tx "$sc" "$nd" "$SECONDS_PER_RUN"; then
-      echo "Sender fehlgeschlagen"; kill "$RX_PID" 2>/dev/null; wait "$RX_PID" 2>/dev/null; RX_PID=""; failures=$((failures + 1)); continue
+      echo "Sender fehlgeschlagen" >&2
+      cleanup_rx
+      failures=$((failures + 1))
+      continue
     fi
-    wait "$RX_PID"; RX_PID=""
-    merge || { echo "Zusammenführen fehlgeschlagen"; failures=$((failures + 1)); }
+
+    if ! wait "$RX_PID"; then
+      echo "Empfänger mit Fehler beendet:" >&2
+      cat "$TMP/rx.err" >&2
+      RX_PID=""
+      failures=$((failures + 1))
+      continue
+    fi
+    RX_PID=""
+
+    if ! merge; then
+      echo "Zusammenführen fehlgeschlagen" >&2
+      failures=$((failures + 1))
+    fi
   done
 done
 
 echo
 echo "Ergebnisse: $RESULT"
-[ -s "$RESULT" ] || { echo "keine Messung erfolgreich"; exit 1; }
+[ -s "$RESULT" ] || { echo "keine Messung erfolgreich" >&2; exit 1; }
 python3 "$HERE/bench_summary.py" "$RESULT"
 summary_rc=$?
-[ "$failures" -eq 0 ] || echo "Hinweis: $failures Lauf/Läufe sind fehlgeschlagen."
+[ "$failures" -eq 0 ] || echo "Hinweis: $failures Lauf/Läufe sind fehlgeschlagen." >&2
 [ "$failures" -eq 0 ] && exit "$summary_rc" || exit 1
