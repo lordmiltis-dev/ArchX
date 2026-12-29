@@ -1,5 +1,6 @@
 package archx.gui.panel
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,8 +17,10 @@ class GrandMaster(private val model: FaderPanelModel, private val groups: () -> 
     var blackout by mutableStateOf(false)
         private set
     private val groupLevels = mutableStateMapOf<String, Float>()
+    var flashing by mutableStateOf(emptySet<String>())
+        private set
 
-    private val base = HashMap<Int, Float>()
+    private val base = mutableStateMapOf<Int, Float>()
     private val applied = HashMap<Int, Float>()
     private val lastFactor = HashMap<Int, Float>()
 
@@ -29,10 +32,26 @@ class GrandMaster(private val model: FaderPanelModel, private val groups: () -> 
         return f
     }
 
+    /** Flash hebt Gruppen-Master und Dimmer auf, Grand Master und Blackout nicht. */
+    private fun flashed(id: Int) = flashing.isNotEmpty() && groups().any { it.name in flashing && id in it.ids }
+
+    private fun outOf(id: Int, base: Float): Float = if (flashed(id)) (if (blackout) 0f else level) else base * factorOf(id)
+
+    fun flash(name: String, on: Boolean) { flashing = if (on) flashing + name else flashing - name; refresh() }
+
+    /** Pegel wandert beim Umbenennen mit. */
+    fun renamed(old: String, new: String) { groupLevels.remove(old)?.let { groupLevels[new] = it }; flashing = flashing - old; refresh() }
+
     private fun dimmers() = model.fixtures.filter { f -> f.attributes.any { it.name == DIMMER } }.map { it.patchId }
 
     /** Was der Dimmer "eigentlich" hat, ohne Master. */
-    fun shown(id: Int): Float = base[id] ?: model.valueOf(id, DIMMER) ?: 0f
+    fun shown(id: Int): Float {
+        val cur = model.valueOf(id, DIMMER) ?: return 0f
+        val b = base[id] ?: return cur
+        val last = lastFactor[id] ?: 1f
+        // hat inzwischen ein Pult den Wert gesetzt, gilt der
+        return if (cur == applied[id]) b else if (last > 0f) (cur / last).coerceAtMost(1f) else cur
+    }
 
     fun changeLevel(v: Float) { level = v.coerceIn(0f, 1f); refresh() }
 
@@ -46,8 +65,8 @@ class GrandMaster(private val model: FaderPanelModel, private val groups: () -> 
         for (id in ids) {
             if (model.valueOf(id, DIMMER) == null) continue
             val f = factorOf(id)
-            if (f >= 1f) { forget(id); model.setValueFromUser(id, DIMMER, value); continue }
-            val out = value * f
+            if (f >= 1f && !flashed(id)) { forget(id); model.setValueFromUser(id, DIMMER, value); continue }
+            val out = outOf(id, value)
             base[id] = value; applied[id] = out; lastFactor[id] = f
             model.setValueFromUser(id, DIMMER, out)
         }
@@ -66,8 +85,9 @@ class GrandMaster(private val model: FaderPanelModel, private val groups: () -> 
                 else -> old
             }
             val f = factorOf(id)
-            if (f >= 1f) forget(id) else { base[id] = b; applied[id] = b * f; lastFactor[id] = f }
-            model.setValueFromUser(id, DIMMER, b * f)
+            val out = outOf(id, b)
+            if (f >= 1f && !flashed(id)) forget(id) else { base[id] = b; applied[id] = out; lastFactor[id] = f }
+            model.setValueFromUser(id, DIMMER, out)
         }
     }
 

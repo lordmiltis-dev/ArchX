@@ -12,7 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import archx.gui.panel.Hsv
 import archx.gui.panel.hsvToRgb
+import archx.gui.ui.theme.InnerShape
 import archx.gui.ui.theme.Palette
 
 /** Pan/Tilt-Fläche. x und y laufen von 0 bis 1, y=0 ist oben. Doppelklick = Mitte. */
@@ -61,9 +64,9 @@ fun XYPad(
 
     Canvas(
         modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(InnerShape)
             .background(Palette.Inset)
-            .border(1.dp, if (focused) Palette.LineStrong else Palette.Line, RoundedCornerShape(6.dp))
+            .then(if (focused) Modifier.border(2.dp, Palette.Brand, InnerShape) else Modifier)
             .semantics { contentDescription = label }
             .focusRequester(focus)
             .onFocusChanged { focused = it.isFocused }
@@ -109,7 +112,7 @@ fun XYPad(
             drawLine(Palette.Line, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), line)
         }
         val p = Offset(x * size.width, y * size.height)
-        val col = if (enabled) Palette.Accent else Palette.LineStrong
+        val col = if (enabled) Palette.Brand else Palette.LineStrong
         drawLine(col.copy(alpha = 0.5f), Offset(p.x, 0f), Offset(p.x, size.height), line)
         drawLine(col.copy(alpha = 0.5f), Offset(0f, p.y), Offset(size.width, p.y), line)
         drawCircle(col, 7.dp.toPx(), p)
@@ -124,6 +127,7 @@ fun ColorPicker(
     onChange: (Hsv) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    ratio: Float = 1f,
 ) {
     val change by rememberUpdatedState(onChange)
     val isEnabled by rememberUpdatedState(enabled)
@@ -133,9 +137,8 @@ fun ColorPicker(
     Column(modifier) {
         Canvas(
             Modifier
-                .fillMaxWidth().aspectRatio(1f)
-                .clip(RoundedCornerShape(6.dp))
-                .border(1.dp, Palette.Line, RoundedCornerShape(6.dp))
+                .fillMaxWidth().aspectRatio(ratio)
+                .clip(InnerShape)
                 .semantics { contentDescription = "Sättigung und Helligkeit" }
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -164,9 +167,8 @@ fun ColorPicker(
         Canvas(
             Modifier
                 .fillMaxWidth()
-                .height(18.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .border(1.dp, Palette.Line, RoundedCornerShape(4.dp))
+                .height(14.dp)
+                .clip(CircleShape)
                 .semantics { contentDescription = "Farbton" }
                 .pointerInput(Unit) {
                     awaitEachGesture {

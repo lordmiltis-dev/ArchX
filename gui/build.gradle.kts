@@ -29,6 +29,8 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
+    // die Oberflächentests zeichnen viel und hängen nicht voneinander ab
+    maxParallelForks = (Runtime.getRuntime().availableProcessors() / 4).coerceIn(1, 4)
 }
 
 protobuf {

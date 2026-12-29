@@ -1,5 +1,7 @@
 package archx.gui.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableStateListOf
 import java.io.File
 import java.util.Locale
 
@@ -67,12 +69,12 @@ object LayoutCodec {
     }
 }
 
-/** Die Workspaces des Fensters. Mit [file] werden Änderungen gespeichert, ohne bleibt alles im Speicher. */
+/** Die eigenen Ansichten des Fensters, die festen stehen in [BuiltinViews]. Mit [file] werden Änderungen gespeichert, ohne bleibt alles im Speicher. */
 class WorkspaceStore(private val file: File? = null, private val known: Set<String>, private val fallback: String) {
     val items = androidx.compose.runtime.mutableStateListOf<WorkspaceDef>().also { list ->
         val loaded = runCatching { file?.takeIf { it.isFile }?.readText() }.getOrNull()
             ?.let { LayoutCodec.decodeAll(it, known, fallback) }.orEmpty()
-        list.addAll(loaded.ifEmpty { DefaultWorkspaces.create() })
+        list.addAll(loaded.filter { it !in BuiltinViews.legacy })
     }
 
     fun save() {

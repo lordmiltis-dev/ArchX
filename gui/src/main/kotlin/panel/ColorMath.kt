@@ -37,3 +37,21 @@ fun rgbToHsv(c: Rgb): Hsv {
     }
     return Hsv((h + 360f) % 360f, if (mx == 0f) 0f else d / mx, mx)
 }
+
+/** Warmweiß einer Lampe ohne Farbmischung. */
+private val Tungsten = Rgb(1f, 0.81f, 0.53f)
+
+/**
+ * Das Licht, das ein Fixture gerade ungefähr macht, für die Vorschau. Null, wenn es weder Dimmer noch
+ * Farbe hat. Ohne Dimmer zählt nur die Farbe, ohne RGB nur der Dimmer (als Warmweiß).
+ */
+fun outputColor(values: Map<String, Float>): Rgb? {
+    val dim = values["Dimmer"]
+    val hasColor = listOf("Red", "Green", "Blue").all { it in values }
+    if (dim == null && !hasColor) return null
+    val d = dim ?: 1f
+    if (!hasColor) return Rgb(Tungsten.r * d, Tungsten.g * d, Tungsten.b * d)
+    val w = values["White"] ?: 0f
+    fun mix(name: String) = (values.getValue(name) + w).coerceIn(0f, 1f) * d
+    return Rgb(mix("Red"), mix("Green"), mix("Blue"))
+}

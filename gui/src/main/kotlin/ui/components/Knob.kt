@@ -6,7 +6,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
@@ -28,20 +31,25 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.changedToUp
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import archx.gui.ui.theme.Digits
+import archx.gui.ui.theme.Geist
 import archx.gui.ui.theme.Palette
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.roundToInt
 
 /**
  * Drehregler (Encoder). Ziehen hoch/runter, Mausrad, Shift = fein,
@@ -56,18 +64,20 @@ fun Knob(
     enabled: Boolean = true,
     default: Float = 0f,
     mixed: Boolean = false,
-    size: Dp = 56.dp,
+    size: Dp = 76.dp,
+    color: Color = Palette.Level,
 ) {
     val onChange by rememberUpdatedState(onValueChange)
     val isEnabled by rememberUpdatedState(enabled)
     val current by rememberUpdatedState(value)
     val focus = remember { FocusRequester() }
+    val measurer = rememberTextMeasurer()
     var focused by remember { mutableStateOf(false) }
 
     Canvas(
         modifier
             .size(size)
-            .then(if (focused) Modifier.border(1.dp, Palette.LineStrong, CircleShape) else Modifier)
+            .then(if (focused) Modifier.border(1.dp, Palette.Brand, CircleShape) else Modifier)
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f)
@@ -128,28 +138,22 @@ fun Knob(
                 }
             },
     ) {
-        val stroke = 4.dp.toPx()
-        val r = this.size.minDimension / 2 - stroke
+        val stroke = 7.dp.toPx()
+        val r = this.size.minDimension / 2 - stroke / 2 - 2.dp.toPx()
         val tl = Offset(center.x - r, center.y - r)
         val sz = Size(r * 2, r * 2)
         // 270 Grad Bogen, Lücke unten
-        drawArc(Palette.Inset, 135f, 270f, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
+        drawArc(Palette.Strip, 135f, 270f, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
         val col = when {
             !enabled -> Palette.LineStrong
-            mixed -> Palette.Warn
-            else -> Palette.Accent
+            mixed -> Palette.Mixed
+            else -> color
         }
         if (value > 0f) drawArc(col, 135f, 270f * value, false, tl, sz, style = Stroke(stroke, cap = StrokeCap.Round))
-        drawCircle(Palette.Strip, r - stroke * 1.2f, center)
-        drawCircle(Palette.LineStrong, r - stroke * 1.2f, center, style = Stroke(1.dp.toPx()))
-        val a = Math.toRadians((135.0 + 270.0 * value))
-        val inner = r - stroke * 1.2f
-        drawLine(
-            if (enabled) Palette.TextHi else Palette.TextLo,
-            Offset(center.x + (inner * 0.35f * cos(a)).toFloat(), center.y + (inner * 0.35f * sin(a)).toFloat()),
-            Offset(center.x + (inner * 0.85f * cos(a)).toFloat(), center.y + (inner * 0.85f * sin(a)).toFloat()),
-            strokeWidth = 2.dp.toPx(),
-            cap = StrokeCap.Round,
+        val number = measurer.measure(
+            if (mixed) "–" else (value * 100).roundToInt().toString(),
+            TextStyle(color = if (enabled) Palette.TextHi else Palette.TextLo, fontFamily = Geist, fontFeatureSettings = Digits, fontWeight = FontWeight.Medium, fontSize = (this.size.minDimension / density * 0.29f).sp),
         )
+        drawText(number, topLeft = Offset(center.x - number.size.width / 2, center.y - number.size.height / 2))
     }
 }

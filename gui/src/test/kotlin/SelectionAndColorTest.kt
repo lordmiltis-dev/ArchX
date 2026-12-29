@@ -1,5 +1,6 @@
 package archx.gui
 
+import archx.gui.panel.outputColor
 import archx.gui.panel.Hsv
 import archx.gui.panel.Rgb
 import archx.gui.panel.SelectionModel
@@ -48,4 +49,14 @@ class SelectionAndColorTest {
     }
 
     @Test fun pureGreenIsHue120() = assertEquals(Hsv(120f, 1f, 1f), rgbToHsv(Rgb(0f, 1f, 0f)))
+
+    @Test fun outputColorScalesRgbByDimmer() =
+        assertEquals(Rgb(0.5f, 0f, 0.25f), outputColor(mapOf("Dimmer" to 0.5f, "Red" to 1f, "Green" to 0f, "Blue" to 0.5f)))
+
+    @Test fun outputColorAddsWhiteAndClamps() =
+        assertEquals(Rgb(1f, 0.5f, 0.5f), outputColor(mapOf("Red" to 1f, "Green" to 0f, "Blue" to 0f, "White" to 0.5f)))
+
+    @Test fun outputColorIsNullWithoutLight() = assertEquals(null, outputColor(mapOf("Pan" to 1f)))
+
+    @Test fun outputColorOfDimmerIsBlackAtZero() = assertEquals(Rgb(0f, 0f, 0f), outputColor(mapOf("Dimmer" to 0f)))
 }

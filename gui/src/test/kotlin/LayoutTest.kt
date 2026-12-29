@@ -41,6 +41,25 @@ class LayoutTest {
         assertEquals(listOf(WorkspaceDef("X", l)), WorkspaceStore(f, known, "a").items.toList())
     }
 
+    @Test fun oldDefaultsGiveWayToBuiltinViews() {
+        val modules = archx.gui.ui.modules.Modules.all.map { it.id }.toSet()
+        val f = Files.createTempDirectory("archx").resolve("w.txt").toFile()
+        // Playback wurde umgebaut und muss bleiben, der Rest ist unverändert der alte Start-Satz
+        val changed = BuiltinViews.legacy.map { if (it.name == "Playback") it.copy(layout = Layout.Leaf("faders")) else it }
+        f.writeText(LayoutCodec.encode(changed))
+        assertEquals(listOf("Playback"), WorkspaceStore(f, modules, "fixtures").items.map { it.name })
+    }
+
+    @Test fun startsWithoutOwnViews() {
+        val f = Files.createTempDirectory("archx").resolve("w.txt").toFile()
+        assertEquals(emptyList(), WorkspaceStore(f, known, "a").items.toList())
+    }
+
+    @Test fun namesStayUnique() {
+        assertEquals("Live 3", uniqueName(" Live ", listOf("Live", "Live 2")))
+        assertEquals("Ansicht", uniqueName("  ", emptyList()))
+    }
+
     @Test fun dockCenterSwaps() {
         val r = l.moveLeaf(listOf(0), listOf(1), DockZone.Center)
         assertEquals(listOf("b", "a"), r.moduleIds())

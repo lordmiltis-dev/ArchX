@@ -1,5 +1,7 @@
 package archx.gui.ui
 
+import archx.gui.panel.MacroStore
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -9,15 +11,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import archx.gui.guilink.GuiCommand
 import archx.gui.guilink.GuiLinkClient
 import archx.gui.guilink.GuiLinkListener
 import archx.gui.guilink.MasterEvent
+import archx.gui.panel.CueStore
 import archx.gui.panel.FaderPanelModel
-import archx.gui.ui.theme.ArchXTheme
+import archx.gui.panel.GroupStore
+import archx.gui.panel.ShowStore
 import archx.gui.ui.modules.Modules
+import archx.gui.ui.theme.ArchXTheme
 
 /**
  * Aufruf z. B.: `./gradlew run --args="46100"` (Port des Masters bzw. von tools/fake_master.py).
@@ -61,7 +66,11 @@ fun main(args: Array<String>) = application {
     ) {
         SideEffect { window.minimumSize = java.awt.Dimension(640, 480) }
         ArchXTheme {
-            if (gallery) Gallery() else Workspace(model, version, store, patch, modeLabel = if (demo) "Demo" else null)
+            if (gallery) Gallery() else Workspace(
+                model, version, store, patch, modeLabel = if (demo) "Demo" else null, groups = remember { if (demo) DemoShow.groups(model) else GroupStore() },
+                cues = remember { if (demo) DemoShow.cues(model) else CueStore() },
+                macros = remember { if (demo) DemoShow.macros() else MacroStore() }, corners = remember { if (demo) DemoShow.corners(model) else emptyList() }, showDir = ShowStore.defaultDir(demo),
+            )
         }
     }
 }

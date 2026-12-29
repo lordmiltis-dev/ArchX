@@ -1,5 +1,7 @@
 package archx.gui.ui
 
+import kotlinx.coroutines.flow.drop
+
 /**
  * Ein Layout ist nur Daten: ein Modul oder eine Teilung in zwei Hälften.
  * Der Pfad zeigt mit 0/1 in die Teilungen, leer ist die Wurzel.
@@ -66,23 +68,4 @@ fun Layout.moveLeaf(src: Path, dst: Path, zone: DockZone): Layout {
 fun Layout.moduleIds(): List<String> = when (this) {
     is Layout.Leaf -> listOf(moduleId)
     is Layout.Split -> first.moduleIds() + second.moduleIds()
-}
-
-object DefaultWorkspaces {
-    fun create() = listOf(
-        WorkspaceDef("Fader", Layout.Leaf("faders")),
-        WorkspaceDef(
-            "Programmer",
-            Layout.Split(
-                horizontal = true,
-                first = Layout.Split(false, Layout.Leaf("fixtures"), Layout.Leaf("groups"), 0.62f),
-                second = Layout.Leaf("programmer"),
-                fraction = 0.46f,
-            ),
-        ),
-        WorkspaceDef("Playback", Layout.Split(false, Layout.Leaf("executors"), Layout.Leaf("faders"), 0.3f)),
-        WorkspaceDef("Tabelle", Layout.Split(true, Layout.Leaf("sheet"), Layout.Leaf("programmer"), 0.62f)),
-        WorkspaceDef("Master", Layout.Split(true, Layout.Leaf("master"), Layout.Split(false, Layout.Leaf("groups"), Layout.Leaf("executors")), 0.4f)),
-        WorkspaceDef("Patch", Layout.Split(true, Layout.Leaf("patch"), Layout.Leaf("fixtures"), 0.55f)),
-    )
 }

@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -56,10 +54,10 @@ fun Gallery() = ArchXTheme {
                 var a by remember { mutableFloatStateOf(0.6f) }
                 var b by remember { mutableFloatStateOf(0.2f) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Readout(a); VerticalFader("aktiv", a, true, 200.dp) { a = it }
+                    VerticalFader("aktiv", a, true, 200.dp) { a = it }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Readout(b); VerticalFader("aus", b, false, 200.dp) { b = it }
+                    VerticalFader("aus", b, false, 200.dp) { b = it }
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) { Readout(0f, mixed = true) }
             }
@@ -86,7 +84,7 @@ fun Gallery() = ArchXTheme {
                 var held by remember { mutableStateOf(false) }
                 PadButton("Toggle", lit, { lit = !lit })
                 PadButton("Flash\n(halten)", held, { held = true }, onRelease = { held = false })
-                PadButton("Blau", true, {}, color = Palette.Brand)
+                PadButton("aktiv", true, {}, color = Palette.Brand)
                 PadButton("aus", false, {}, enabled = false)
                 SmallButton("Normal", {})
                 SmallButton("Aktiv", {}, active = true)
@@ -96,7 +94,7 @@ fun Gallery() = ArchXTheme {
             Section("Status, Suche, Meldungen") {
                 var q by remember { mutableStateOf("") }
                 StatusChip("Verbunden", Palette.Ok)
-                StatusChip("Getrennt", Palette.Accent)
+                StatusChip("Getrennt", Palette.Danger)
                 StatusChip("Demo", Palette.Warn)
                 SearchField(q, { q = it }, Modifier.width(220.dp))
                 SmallButton("Meldung", { toasts.show("Gruppe 1 gespeichert") })
@@ -131,6 +129,6 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun Labeled(text: String, content: @Composable () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         content()
-        Text(text, color = Palette.TextLo, fontSize = 11.sp)
+        Text(text, color = Palette.TextLo, fontSize = 12.sp)
     }
 }
