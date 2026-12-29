@@ -119,7 +119,17 @@ python3 tools/bench_summary.py bench-results/<file>.jsonl
 - **Python in `tools/`:** Reference/prototype only — hand-written wire encoders, fake masters, vector generators. Not part of the runtime system.
 - **Docs / ADRs:** Primarily German. New ADRs follow the existing `NNNN-title.md` numbering in `docs/adr/`. Never modify anything under `/docs`.
 
-## 6. Roadmap phases (from `docs/workflow-roadmap/ArchX-Roadmap`)
+## 6. Testing after changes
+
+Every time source code is changed or edited in any way, **all tests for the affected folder must be run at least once**:
+
+- **Kotlin (`master/` or `gui/`):** `./gradlew test` in the affected module
+- **Rust (`interpreter/`):** `cargo test` in `interpreter/`
+- **C++ (`native/`):** `cmake --build build && ctest --test-dir build --output-on-failure`
+
+No change is considered complete until the tests for the touched folder have been executed and pass.
+
+## 7. Roadmap phases (from `docs/workflow-roadmap/ArchX-Roadmap`)
 
 | Phase | Focus | "Done when" |
 |-------|-------|-------------|
