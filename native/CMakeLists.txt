@@ -14,9 +14,11 @@ find_package(nlohmann_json 3.2.0 REQUIRED)
 
 # --- Schema-Code (aus schema/*.proto), einmal gebaut und von allen Modulen genutzt ---
 protobuf_generate_cpp(PROTO_SRCS PROTO_HDRS
-    ${CMAKE_CURRENT_SOURCE_DIR}/../schema/fader.proto
-    ${CMAKE_CURRENT_SOURCE_DIR}/../schema/showfile.proto
-    ${CMAKE_CURRENT_SOURCE_DIR}/../schema/dmx_link.proto)
+        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/fader.proto
+        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/showfile.proto
+        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/dmx_link.proto
+        ${CMAKE_CURRENT_SOURCE_DIR}/../schema/divider_link.proto
+)
 
 
 add_library(archx_schema STATIC ${PROTO_SRCS} ${PROTO_HDRS})
@@ -140,4 +142,28 @@ add_executable(link_bench_rx bench/tools/link_bench_rx.cpp)
 target_link_libraries(link_bench_rx PRIVATE archx_bench)
 add_executable(link_bench_tx bench/tools/link_bench_tx.cpp)
 target_link_libraries(link_bench_tx PRIVATE archx_bench)
+
+# --- 3.2: Divider/Assembler ---
+add_library(archx_divider_lib STATIC
+        divider/src/routing_table.cpp divider/src/pending_frames.cpp divider/src/router.cpp divider/src/sink_messages.cpp
+        divider/src/sink_server.cpp divider/src/divider.cpp divider/src/divider_client.cpp divider/src/universe_list.cpp
+        divider/src/dmx_sink_config.cpp divider/src/dmx_divider_submaster.cpp)
+target_compile_features(archx_divider_lib PUBLIC cxx_std_20)
+target_link_libraries(archx_divider_lib PUBLIC archx_dmx_link archx_dmx archx_schema Threads::Threads)
+target_compile_options(archx_divider_lib PRIVATE -Wall -Wextra -pedantic)
+
+get_filename_component(ARCHX_DIVIDER_VECTORS_FILE
+        ${CMAKE_CURRENT_LIST_DIR}/../schema/testdata/divider_vectors.txt ABSOLUTE)
+foreach(t routing_table pending_frames router sink_messages universe_list dmx_sink_config divider divider_client divider_e2e)
+    add_executable(test_${t} divider/tests/test_${t}.cpp)
+    target_link_libraries(test_${t} PRIVATE archx_divider_lib)
+    target_compile_definitions(test_${t} PRIVATE ARCHX_DIVIDER_VECTORS_PATH="${ARCHX_DIVIDER_VECTORS_FILE}")
+    add_test(NAME divider_${t} COMMAND test_${t})
+endforeach()
+set_tests_properties(divider_divider divider_divider_client divider_divider_e2e PROPERTIES LABELS timing)
+
+add_executable(archx_divider divider/tools/divider_main.cpp)
+target_link_libraries(archx_divider PRIVATE archx_divider_lib)
+add_executable(dmx_sink divider/tools/dmx_sink_main.cpp)
+target_link_libraries(dmx_sink PRIVATE archx_divider_lib)
 

@@ -1,0 +1,40 @@
+// Verbindung Divider/Assembler <-> Ziele (Sinks: DMX-Submaster, später USB-Submaster), Phase 3.2.
+// Transport: TCP auf 127.0.0.1, jede Nachricht = 4 Bytes Länge (little-endian) + Protobuf-Block (wie dmx_link.proto).
+//
+// Richtung Ziel -> Divider: SinkToDivider (diese Datei). Die ERSTE Nachricht einer Verbindung muss SinkHello sein.
+// Richtung Divider -> Ziel: unverändert DmxFrame aus dmx_link.proto (Universum 0..32767 + 512 Bytes).
+// Der Master spricht weiter dmx_link.proto mit dem Divider (derselbe Port wie bisher beim DMX-Submaster).
+syntax = "proto3";
+
+// Eigenes Package, damit der generierte C++-Code (namespace archx::dividerlink) nicht mit den Domänentypen
+// archx::divider::SinkHello/SinkUpdate/SinkType kollidiert.
+package archx.dividerlink;
+
+enum SinkType {
+  SINK_TYPE_UNSPECIFIED = 0;   // ungültig im Hello
+  SINK_TYPE_ARTNET = 1;        // Art-Net-Ausgang über das Netzwerk
+  SINK_TYPE_SACN = 2;          // sACN-Ausgang über das Netzwerk
+  SINK_TYPE_DMX_PORT = 3;      // analoger DMX-Port eines Geräts (zum Beispiel Wing), später über den USB-Submaster
+}
+
+message SinkToDivider {
+  oneof msg {
+    SinkHello hello = 1;
+    SinkUpdate update = 2;
+  }
+}
+
+// Meldet ein Ziel an. Gleicher name wie ein schon angemeldetes Ziel: das neue ersetzt das alte (Neustart eines Ziels).
+message SinkHello {
+  uint32 protocol_version = 1;      // muss 1 sein
+  string name = 2;                  // 1..64 Bytes, eindeutig je Ziel ("dmx-artnet", "wing-1-port-2")
+  SinkType type = 3;
+  repeated uint32 universes = 4;    // ausdrücklich gewünschte Universen (0..32767)
+  bool all_remaining = 5;           // zusätzlich alle Universen, die kein anderes Ziel ausdrücklich nennt
+}
+
+// Ersetzt die Zuordnung eines angemeldeten Ziels (zum Beispiel wenn der Nutzer Ports umstellt).
+message SinkUpdate {
+  repeated uint32 universes = 1;
+  bool all_remaining = 2;
+}

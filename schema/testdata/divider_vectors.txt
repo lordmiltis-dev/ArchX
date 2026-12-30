@@ -1,0 +1,13 @@
+# GENERIERT von tools/gen_divider_vectors.py - nicht von Hand ändern.
+# hello|name|version|type|universes|all_remaining|wire_hex
+# update|name|universes|all_remaining|wire_hex
+hello|dmx-artnet|1|1|0,1,2|0|0a150801120a646d782d6172746e657418012203000102
+hello|net|1|1|-|1|0a0b080112036e657418012801
+hello|-|0|0|-|0|0a00
+hello|x|1|2|127,128,16384,32767|0|0a120801120178180222097f8001808001ffff01
+hello|wing-1-port-2|1|3|5|0|0a160801120d77696e672d312d706f72742d321803220105
+hello|all|1|1|0,7|1|0a0f08011203616c6c1801220200072801
+update|update_basic|0,5|0|12040a020005
+update|update_all_remaining|-|1|12021001
+update|update_empty_clears_everything|-|0|1200
+update|update_both|3,4|1|12060a0203041001
