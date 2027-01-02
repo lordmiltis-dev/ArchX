@@ -32,7 +32,27 @@ void DividerClient::Start() {
   // SCHRITTE: 1. if (running_.exchange(true)) throw std::logic_error("already started");  2. pipe2(O_CLOEXEC | O_NONBLOCK) ->
   //   wake_read_/wake_write_ (Fehler: running_ = false; std::runtime_error).  3. thread_ = std::thread([this] { Run(); });
   // TEST: test_divider_client.cpp (start_twice_throws_*)
-  ARCHX_TODO("DividerClient::Start");
+  if (running_.exchange(true)) {
+    throw std::logic_error("DividerClient already started");
+  }
+
+  try {
+    int wake_fds[2] = {-1, -1};
+    if (pipe2(wake_fds, O_CLOEXEC | O_NONBLOCK) == 0 ) {
+      wake_read_.reset(wake_fds[0]);
+      wake_write_.reset(wake_fds[1]);
+    }
+  }catch (...) {
+    running_ = false;
+    throw std::runtime_error("DividerClient::Start() failed");
+  }
+
+  try {
+    thread_ = std::thread([this] {Run();});
+  }catch (...) {
+    running_ = false;
+    throw std::runtime_error("DividerClient::Start() failed at thread run()");
+  }
 }
 
 void DividerClient::Stop() {
@@ -41,6 +61,23 @@ void DividerClient::Stop() {
   //   thread_.join();  wake_read_.reset(); wake_write_.reset();
   // FALLE: Run() muss nach dem Wecken wirklich zurückkehren, auch mitten im connect() (nicht blockierend verbinden, siehe Run).
   // TEST: test_divider_client.cpp (stop_is_quick_*, destructor_stops_the_thread)
+  if (!running_.exchange(false)) {
+    return;
+  }
+  try {
+    if (wake_write_) {
+      const char b = 1;
+      if (::write(wake_write_.get(), &b, 1) < 0) {
+      }
+    }
+    if (thread_.joinable()) {
+      thread_.join();
+    }
+
+    wake_read_.reset();
+    wake_write_.reset();
+  }catch (...) {}
+
 }
 
 void DividerClient::UpdateSubscription(std::vector<std::uint32_t> universes, bool all_remaining) {
@@ -51,9 +88,27 @@ void DividerClient::UpdateSubscription(std::vector<std::uint32_t> universes, boo
   // FALLE: Hello und Update dürfen nie gleichzeitig laufen: beide unter mutex_, und `connected_ = true` in Run() wird ebenfalls
   //   unter mutex_ NACH dem Senden des Hellos gesetzt (sonst kann ein Update VOR dem Hello hinausgehen).
   // TEST: test_divider_client.cpp (update_*, an_update_before_the_first_connect_*, a_subscription_changed_while_disconnected_*)
-  (void)universes;
-  (void)all_remaining;
-  ARCHX_TODO("DividerClient::UpdateSubscription");
+  std::lock_guard<std::mutex> lock(mutex_);
+  universes_ = std::move(universes);
+  all_remaining_ = all_remaining;
+
+  if (connected_ && fd_ >= 0) {
+    SinkUpdate u{universes_, all_remaining_};
+    const auto frame = dmx::link::encodeFrame(update_serializer_(u));
+
+    std::size_t off = 0;
+    while (off < frame.size()) {
+      const ssize_t sent =
+          ::send(fd_, frame.data() + off, frame.size() - off, MSG_NOSIGNAL);
+      if (sent > 0) {
+        off += static_cast<std::size_t>(sent);
+      } else if (sent < 0 && errno == EINTR) {
+        continue;
+      } else {
+        break;
+      }
+    }
+  }
 }
 
 void DividerClient::Run() {
